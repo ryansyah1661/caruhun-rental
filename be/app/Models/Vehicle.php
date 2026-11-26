@@ -15,6 +15,9 @@ class Vehicle extends Model
     protected $casts = [
         'show_on_web' => 'boolean',
         'features' => 'array',
+        'last_gps_updated_at' => 'datetime',
+        'last_latitude' => 'float',
+        'last_longitude' => 'float',
     ];
 
     protected $appends = ['full_name', 'image_url'];

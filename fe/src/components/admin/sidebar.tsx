@@ -21,6 +21,7 @@ export const ADMIN_MENU: MenuItem[] = [
 
   // Grup 2: Armada & Lapangan
   { href: "/admin/vehicles", label: "Kendaraan", icon: "directions_car", roles: OFFICE, section: "ARMADA & LAPANGAN" },
+  { href: "/admin/tracking", label: "Monitoring GPS", icon: "fmd_good", roles: OFFICE, section: "ARMADA & LAPANGAN" },
   { href: "/admin/customers", label: "Pelanggan", icon: "groups", roles: OFFICE, section: "ARMADA & LAPANGAN" },
   { href: "/admin/attendance", label: "Kehadiran", icon: "badge", roles: ALL, section: "ARMADA & LAPANGAN" },
   {

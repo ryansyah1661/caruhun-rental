@@ -393,7 +393,7 @@ Mohon konfirmasi ketersediaan jadwal & prosedurnya.`;
           <div className="bg-white rounded-2xl p-12 text-center space-y-3 border border-rose-200">
             <span className="material-symbols-outlined text-4xl text-rose-500">cloud_off</span>
             <h3 className="font-bold text-lg text-slate-900">Gagal Memuat Armada</h3>
-            <p className="text-xs text-slate-500">Pastikan server backend Laravel Anda sedang berjalan.</p>
+            <p className="text-xs text-slate-500">Pastikan server Anda sedang berjalan.</p>
             <button
               onClick={() => refetch()}
               className="mt-2 px-4 py-2 bg-amber-600 text-white font-bold text-xs rounded-xl shadow-xs hover:bg-amber-700 cursor-pointer">

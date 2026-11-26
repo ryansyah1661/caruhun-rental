@@ -71,12 +71,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/admin/rentals', [AdminRentalHistoryController::class, 'index']);
     Route::get('/admin/rentals/{id}', [AdminRentalHistoryController::class, 'show']);
 
-    // Admin Kendaraan (Armada)
+    // Admin Kendaraan (Armada) & Monitoring GPS
     Route::get('/admin/vehicles', [AdminVehicleController::class, 'index']);
     Route::post('/admin/vehicles', [AdminVehicleController::class, 'store']);
     Route::get('/admin/vehicles/{id}', [AdminVehicleController::class, 'show']);
     Route::put('/admin/vehicles/{id}', [AdminVehicleController::class, 'update']);
     Route::delete('/admin/vehicles/{id}', [AdminVehicleController::class, 'destroy']);
+    Route::get('/admin/tracking', [AdminVehicleController::class, 'tracking']);
+    Route::put('/admin/tracking/{id}', [AdminVehicleController::class, 'updateGps']);
+    Route::post('/admin/tracking/simulate-ping', [AdminVehicleController::class, 'simulatePing']);
 
     // Admin Pelanggan
     Route::get('/admin/customers', [AdminCustomerController::class, 'index']);

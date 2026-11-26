@@ -9,6 +9,8 @@ import { useQueryClient } from "@tanstack/react-query";
 interface VehicleItem {
   id: string;
   name: string;
+  brand?: string;
+  model?: string;
   nopol: string;
   category: string;
   transmission: string;
@@ -17,6 +19,9 @@ interface VehicleItem {
   daily_price?: number;
   odometer: string;
   notes?: string;
+  gps_device_id?: string | null;
+  gps_provider?: string;
+  gps_status?: string;
 }
 
 export default function VehiclesPage() {
@@ -26,6 +31,9 @@ export default function VehiclesPage() {
   const [searchQuery, setSearchQuery] = useState("");
 
   const [editingVehicle, setEditingVehicle] = useState<VehicleItem | null>(null);
+  const [editBrand, setEditBrand] = useState("");
+  const [editModel, setEditModel] = useState("");
+  const [editNopol, setEditNopol] = useState("");
   const [editStatus, setEditStatus] = useState("Tersedia");
   const [editPrice, setEditPrice] = useState<number>(0);
   const [editNotes, setEditNotes] = useState<string>("");
@@ -58,6 +66,10 @@ export default function VehiclesPage() {
 
   const handleOpenEdit = (v: VehicleItem) => {
     setEditingVehicle(v);
+    const parts = v.name.split(" ");
+    setEditBrand(v.brand || parts[0] || "");
+    setEditModel(v.model || parts.slice(1).join(" ") || "");
+    setEditNopol(v.nopol);
     setEditStatus(v.status);
     setEditPrice(v.daily_price || 0);
     setEditNotes(v.notes || "");
@@ -68,12 +80,15 @@ export default function VehiclesPage() {
     setIsSubmitting(true);
     try {
       await api.put(`/admin/vehicles/${editingVehicle.id}`, {
+        brand: editBrand.trim(),
+        model: editModel.trim(),
+        plate_number: editNopol.trim(),
         status: editStatus,
         daily_price: editPrice,
         notes: editNotes,
       });
       qc.invalidateQueries({ queryKey: ["admin", "vehicles"] });
-      showToast("success", `Status unit ${editingVehicle.name} berhasil diperbarui.`);
+      showToast("success", `Data unit ${editBrand} ${editModel} (${editNopol}) berhasil diperbarui.`);
       setEditingVehicle(null);
     } catch {
       showToast("error", "Gagal memperbarui armada.");
@@ -130,12 +145,20 @@ export default function VehiclesPage() {
             Pantau ketersediaan armada pool: Tersedia di pool, Sedang Jalan (Disewa), Cuci Mobil, atau Di Bengkel.
           </p>
         </div>
-        <Link
-          href="/admin/vehicles/create"
-          className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer shrink-0">
-          <span className="material-symbols-outlined text-[18px]">add_circle</span>
-          <span>Tambah Armada Baru</span>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/admin/tracking"
+            className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer shrink-0">
+            <span className="material-symbols-outlined text-[18px] text-amber-400">fmd_good</span>
+            <span>Monitoring GPS</span>
+          </Link>
+          <Link
+            href="/admin/vehicles/create"
+            className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer shrink-0">
+            <span className="material-symbols-outlined text-[18px]">add_circle</span>
+            <span>Tambah Armada Baru</span>
+          </Link>
+        </div>
       </div>
 
       {/* KPI Status Armada (Blueprint Papan Tulis) */}
@@ -336,62 +359,117 @@ export default function VehiclesPage() {
         </div>
       </div>
 
-      {/* Modal Ubah Status & Posisi Armada */}
+      {/* Modal Edit Data Armada & Status */}
       {editingVehicle && (
         <div
           onClick={() => setEditingVehicle(null)}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn cursor-pointer">
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4 cursor-default">
+            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 cursor-default">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="font-extrabold text-base text-slate-900">Ubah Status Armada</h3>
+                <h3 className="font-extrabold text-base text-slate-900">Edit Data & Status Armada</h3>
                 <p className="text-xs text-slate-500 font-medium">
-                  {editingVehicle.name} ({editingVehicle.nopol})
+                  {editingVehicle.name} • {editingVehicle.nopol}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingVehicle(null)}
-                className="w-7 h-7 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center hover:bg-slate-200">
+                className="w-7 h-7 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center hover:bg-slate-200 cursor-pointer">
                 <span className="material-symbols-outlined text-sm">close</span>
               </button>
             </div>
 
             <div className="space-y-3 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Status Operasional</label>
-                <select
-                  value={editStatus}
-                  onChange={(e) => setEditStatus(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-amber-600 cursor-pointer">
-                  <option value="Tersedia">Tersedia (Siap di Pool)</option>
-                  <option value="Disewa">Disewa (Sedang Jalan)</option>
-                  <option value="Cuci">Cuci (Dalam Pembersihan)</option>
-                  <option value="Servis">Servis (Di Bengkel Perawatan)</option>
-                </select>
+              {/* Plat Nomor & Brand */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Plat Nomor (Nopol)</label>
+                  <input
+                    type="text"
+                    required
+                    value={editNopol}
+                    onChange={(e) => setEditNopol(e.target.value.toUpperCase())}
+                    placeholder="Contoh: F 1234 AB"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-mono font-bold focus:outline-none focus:border-amber-600 uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Merk (Brand)</label>
+                  <input
+                    type="text"
+                    required
+                    value={editBrand}
+                    onChange={(e) => setEditBrand(e.target.value)}
+                    placeholder="Contoh: Toyota"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-amber-600"
+                  />
+                </div>
               </div>
 
+              {/* Model Unit */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Harga Sewa / Hari (Rp)</label>
+                <label className="block font-bold text-slate-700 mb-1">Tipe / Model Mobil</label>
                 <input
-                  type="number"
-                  value={editPrice}
-                  onChange={(e) => setEditPrice(Number(e.target.value))}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-mono font-bold focus:outline-none focus:border-amber-600"
+                  type="text"
+                  required
+                  value={editModel}
+                  onChange={(e) => setEditModel(e.target.value)}
+                  placeholder="Contoh: Innova Zenix 2.0 V CVT"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-amber-600"
                 />
               </div>
 
+              {/* Status & Harga */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Status Operasional</label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-amber-600 cursor-pointer bg-white">
+                    <option value="Tersedia">Tersedia (Siap di Pool)</option>
+                    <option value="Disewa">Disewa (Sedang Jalan)</option>
+                    <option value="Cuci">Cuci (Dalam Pembersihan)</option>
+                    <option value="Servis">Servis (Di Bengkel Perawatan)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Harga Sewa / Hari (Rp)</label>
+                  <input
+                    type="number"
+                    value={editPrice}
+                    onChange={(e) => setEditPrice(Number(e.target.value))}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-mono font-bold focus:outline-none focus:border-amber-600"
+                  />
+                </div>
+              </div>
+
+              {/* Catatan / Posisi */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Catatan / Posisi</label>
+                <label className="block font-bold text-slate-700 mb-1">Catatan / Posisi Unit</label>
                 <input
                   type="text"
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
-                  placeholder="Contoh: Pool Pusat / Bengkel Anugerah..."
+                  placeholder="Contoh: Parkir Pool Utama / Sedang disewa ke Puncak..."
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-600"
                 />
+              </div>
+
+              {/* Link ke Monitoring GPS */}
+              <div className="pt-1">
+                <Link
+                  href="/admin/tracking"
+                  className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between hover:bg-amber-100/70 transition-colors">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-amber-600 text-base">fmd_good</span>
+                    <span className="font-bold">Buka Monitoring GPS Unit Ini</span>
+                  </div>
+                  <span className="text-[11px] font-semibold text-amber-700">Lihat Peta ›</span>
+                </Link>
               </div>
             </div>
 
@@ -399,14 +477,14 @@ export default function VehiclesPage() {
               <button
                 type="button"
                 onClick={() => setEditingVehicle(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">
                 Batal
               </button>
               <button
                 type="button"
                 onClick={handleSaveEdit}
                 disabled={isSubmitting}
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50">
+                className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50">
                 {isSubmitting ? "Menyimpan..." : "Simpan Perubahan"}
               </button>
             </div>
