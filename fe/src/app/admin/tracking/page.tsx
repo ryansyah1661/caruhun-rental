@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import { useTracking, GpsVehicleItem } from "@/lib/use-tracking";
+import { useTracking, GpsVehicleItem, IopGpsDeviceItem } from "@/lib/use-tracking";
 import { api } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
 import LiveFleetMap from "@/components/admin/LiveFleetMap";
@@ -33,6 +33,10 @@ export default function FleetGpsTrackingPage() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPinging, setIsPinging] = useState(false);
+  const [isSyncingIop, setIsSyncingIop] = useState(false);
+  const [iopDevices, setIopDevices] = useState<IopGpsDeviceItem[]>([]);
+  const [isLoadingIopDevices, setIsLoadingIopDevices] = useState(false);
+  const [showIopPicker, setShowIopPicker] = useState(false);
   const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const vehicles = useMemo(() => (data?.vehicles || []) as GpsVehicleItem[], [data?.vehicles]);
@@ -75,6 +79,7 @@ export default function FleetGpsTrackingPage() {
 
   const handleOpenEdit = (v: GpsVehicleItem) => {
     setEditingVehicle(v);
+    setShowIopPicker(false);
     setEditBrand(v.brand || v.name.split(" ")[0] || "");
     setEditModel(v.model || v.name.split(" ").slice(1).join(" ") || "");
     setEditNopol(v.nopol);
@@ -129,6 +134,37 @@ export default function FleetGpsTrackingPage() {
       showToast("error", "Gagal memperbarui sinyal ping GPS.");
     } finally {
       setIsPinging(false);
+    }
+  };
+
+  const handleSyncIopGps = async () => {
+    setIsSyncingIop(true);
+    try {
+      const res = await api.post("/admin/tracking/sync-iopgps");
+      qc.invalidateQueries({ queryKey: ["admin", "tracking"] });
+      showToast("success", res.data?.message || "Sinkronisasi IOP GPS selesai.");
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || "Gagal terhubung ke IOP GPS Open API.";
+      showToast("error", msg);
+    } finally {
+      setIsSyncingIop(false);
+    }
+  };
+
+  const handleFetchIopDevices = async () => {
+    if (showIopPicker && iopDevices.length > 0) {
+      setShowIopPicker(false);
+      return;
+    }
+    setShowIopPicker(true);
+    setIsLoadingIopDevices(true);
+    try {
+      const res = await api.get<{ devices: IopGpsDeviceItem[] }>("/admin/tracking/iopgps/devices");
+      setIopDevices(res.data?.devices || []);
+    } catch (err: any) {
+      showToast("error", err?.response?.data?.message || "Gagal mengambil daftar perangkat IOP GPS.");
+    } finally {
+      setIsLoadingIopDevices(false);
     }
   };
 
@@ -200,7 +236,7 @@ export default function FleetGpsTrackingPage() {
             </h1>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              IOP GPS Aktif
+              {data?.iopgps_appid ? `IOP GPS (${data.iopgps_appid})` : "IOP GPS Aktif"}
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -236,6 +272,17 @@ export default function FleetGpsTrackingPage() {
             }`}>
             <span className={`w-2 h-2 rounded-full ${autoRefresh ? "bg-emerald-500 animate-pulse" : "bg-slate-300"}`} />
             <span>Mode Live: {autoRefresh ? "Aktif (5d)" : "Mati"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSyncIopGps}
+            disabled={isSyncingIop}
+            className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer disabled:opacity-50">
+            <span className={`material-symbols-outlined text-[18px] ${isSyncingIop ? "animate-spin" : ""}`}>
+              satellite_alt
+            </span>
+            <span>{isSyncingIop ? "Menyinkronkan..." : "Sinkron IOP GPS"}</span>
           </button>
 
           <button
@@ -675,14 +722,57 @@ export default function FleetGpsTrackingPage() {
 
               {/* Bagian 2: Pengaturan GPS (IOP Platform) */}
               <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-200/80 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-extrabold text-slate-900 block text-xs">
                     2. Data Perangkat GPS (IOP Platform)
                   </span>
-                  <span className="px-2 py-0.5 rounded-md bg-amber-200/80 text-amber-900 text-[10px] font-bold">
-                    IOP GPS
-                  </span>
+                  <button
+                    type="button"
+                    onClick={handleFetchIopDevices}
+                    className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors">
+                    <span className="material-symbols-outlined text-[13px]">cloud_download</span>
+                    <span>{showIopPicker ? "Tutup Daftar IOP" : "Ambil dari IOP GPS"}</span>
+                  </button>
                 </div>
+
+                {showIopPicker && (
+                  <div className="p-2.5 rounded-xl bg-white border border-amber-200 space-y-1.5">
+                    <p className="text-[10px] font-bold text-slate-500">
+                      Perangkat terdaftar di akun IOP GPS ({data?.iopgps_appid || "testdemo"}):
+                    </p>
+                    {isLoadingIopDevices ? (
+                      <p className="text-[11px] text-slate-400 py-2">Mengambil daftar perangkat dari open.iopgps.com...</p>
+                    ) : iopDevices.length === 0 ? (
+                      <p className="text-[11px] text-slate-400 py-2">Tidak ada perangkat ditemukan.</p>
+                    ) : (
+                      <div className="max-h-36 overflow-y-auto space-y-1">
+                        {iopDevices.map((dev) => (
+                          <button
+                            key={dev.imei}
+                            type="button"
+                            onClick={() => {
+                              setEditGpsId(dev.imei);
+                              if (dev.sim_number) setEditSimNumber(dev.sim_number);
+                              setShowIopPicker(false);
+                              showToast("success", `IMEI ${dev.imei} (${dev.device_name}) dipilih.`);
+                            }}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-amber-400 hover:bg-amber-50/50 transition-all flex items-center justify-between gap-2 cursor-pointer">
+                            <div>
+                              <p className="text-[11px] font-bold text-slate-900">
+                                {dev.device_name} <span className="font-mono text-amber-700">({dev.imei})</span>
+                              </p>
+                              <p className="text-[10px] text-slate-500">
+                                Tipe: {dev.device_type} • Status IOP: {dev.iop_status}
+                                {dev.linked_vehicle ? ` • Dipakai: ${dev.linked_vehicle.nopol}` : ""}
+                              </p>
+                            </div>
+                            <span className="text-[10px] font-bold text-amber-600 shrink-0">Pilih</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>

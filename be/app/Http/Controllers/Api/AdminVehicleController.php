@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Vehicle;
+use App\Services\IopGpsService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Throwable;
 
 class AdminVehicleController extends Controller
 {
@@ -229,7 +231,7 @@ class AdminVehicleController extends Controller
     }
 
     // Monitoring GPS Armada
-    public function tracking(Request $request): JsonResponse
+    public function tracking(Request $request, IopGpsService $iopGps): JsonResponse
     {
         $statusMap = [
             'available' => 'Tersedia',
@@ -279,13 +281,162 @@ class AdminVehicleController extends Controller
             'offline' => $vehicles->whereIn('gps_status', ['offline', 'uninstalled'])->count(),
         ];
 
+        $appid = $iopGps->getAppId();
+        $apiStatus = ! $iopGps->isConfigured()
+            ? 'unconfigured'
+            : ($appid === 'testdemo' ? 'connected_demo' : 'connected');
+
         return response()->json([
             'vehicles' => $vehicles,
             'stats' => $stats,
             'provider' => 'IOP GPS',
-            'api_status' => 'ready_for_integration',
-            'message' => 'Integrasi API IOP GPS siap dihubungkan.',
+            'iopgps_appid' => $appid,
+            'api_status' => $apiStatus,
+            'message' => $appid === 'testdemo'
+                ? 'Terhubung ke IOP GPS Open API (Mode Demo: testdemo).'
+                : 'Terhubung ke IOP GPS Open API.',
         ]);
+    }
+
+    // Ambil daftar perangkat terdaftar di akun IOP GPS
+    public function iopGpsDevices(IopGpsService $iopGps): JsonResponse
+    {
+        try {
+            $devices = $iopGps->listDevices(1, 100);
+            $imeis = array_values(array_filter(array_column($devices, 'imei')));
+            $statuses = $iopGps->getDeviceStatuses($imeis);
+
+            $linkedVehicles = Vehicle::whereNotNull('gps_device_id')
+                ->where('gps_device_id', '!=', '')
+                ->get()
+                ->keyBy('gps_device_id');
+
+            $items = collect($devices)->map(function ($dev) use ($statuses, $linkedVehicles) {
+                $imei = (string) ($dev['imei'] ?? '');
+                $st = $statuses[$imei] ?? [];
+                $linked = $linkedVehicles->get($imei);
+
+                return [
+                    'imei' => $imei,
+                    'device_name' => $dev['deviceName'] ?? $imei,
+                    'device_type' => $dev['deviceType'] ?? '-',
+                    'sim_number' => $dev['mobile'] ?? null,
+                    'license_number' => $st['licenseNumber'] ?? null,
+                    'iop_status' => $st['status'] ?? 'Tidak diketahui',
+                    'linked_vehicle' => $linked ? [
+                        'id' => (string) $linked->id,
+                        'name' => $linked->full_name,
+                        'nopol' => $linked->plate_number,
+                    ] : null,
+                ];
+            })->values();
+
+            return response()->json([
+                'appid' => $iopGps->getAppId(),
+                'devices' => $items,
+                'count' => $items->count(),
+            ]);
+        } catch (Throwable $e) {
+            return response()->json([
+                'message' => 'Gagal terhubung ke IOP GPS: ' . $e->getMessage(),
+            ], 502);
+        }
+    }
+
+    // Sinkronisasi lokasi real-time dari IOP GPS Open API
+    public function syncIopGps(Request $request, IopGpsService $iopGps): JsonResponse
+    {
+        $query = Vehicle::whereNotNull('gps_device_id')->where('gps_device_id', '!=', '');
+        if ($request->filled('vehicle_id')) {
+            $query->where('id', $request->input('vehicle_id'));
+        }
+        $vehicles = $query->get();
+
+        if ($vehicles->isEmpty()) {
+            return response()->json([
+                'appid' => $iopGps->getAppId(),
+                'checked_count' => 0,
+                'updated_count' => 0,
+                'details' => [],
+                'message' => 'Belum ada armada yang dipasangi IMEI GPS. Isi IMEI melalui tombol Edit Unit & GPS terlebih dahulu.',
+            ]);
+        }
+
+        try {
+            $imeis = $vehicles->pluck('gps_device_id')->all();
+            $statuses = $iopGps->getDeviceStatuses($imeis);
+
+            $updatedCount = 0;
+            $details = [];
+
+            foreach ($vehicles as $vehicle) {
+                $imei = trim((string) $vehicle->gps_device_id);
+                $statusInfo = $statuses[$imei] ?? [];
+                $iopStatus = (string) ($statusInfo['status'] ?? 'Tidak diketahui');
+                $loc = $iopGps->getDeviceLocation($imei);
+
+                if ($loc['has_location']) {
+                    $speed = (int) ($loc['speed'] ?? 0);
+                    $vehicle->last_latitude = $loc['lat'];
+                    $vehicle->last_longitude = $loc['lng'];
+                    $vehicle->last_speed = $speed;
+                    if (! empty($loc['address'])) {
+                        $vehicle->last_location_name = $loc['address'];
+                    }
+                    if ($loc['acc'] !== null) {
+                        $accVal = strtoupper((string) $loc['acc']);
+                        $vehicle->engine_status = in_array($accVal, ['1', 'ON', 'TRUE'], true) ? 'on' : 'off';
+                    } else {
+                        $vehicle->engine_status = $speed > 0 ? 'on' : 'off';
+                    }
+                    $vehicle->gps_status = $speed > 0 ? 'moving' : 'parked';
+                    $vehicle->last_gps_updated_at = now();
+                    $vehicle->save();
+                    $updatedCount++;
+
+                    $details[] = [
+                        'vehicle_id' => (string) $vehicle->id,
+                        'nopol' => $vehicle->plate_number,
+                        'imei' => $imei,
+                        'iop_status' => $iopStatus,
+                        'updated' => true,
+                        'message' => "Koordinat diperbarui ({$loc['lat']}, {$loc['lng']}).",
+                    ];
+                } else {
+                    if (str_contains($iopStatus, '离线') || stripos($iopStatus, 'offline') !== false) {
+                        $vehicle->gps_status = 'offline';
+                        $vehicle->last_speed = 0;
+                        $vehicle->save();
+                    }
+
+                    $details[] = [
+                        'vehicle_id' => (string) $vehicle->id,
+                        'nopol' => $vehicle->plate_number,
+                        'imei' => $imei,
+                        'iop_status' => $iopStatus,
+                        'updated' => false,
+                        'message' => $loc['message'] ?? 'Belum ada data koordinat dari perangkat.',
+                    ];
+                }
+            }
+
+            $appid = $iopGps->getAppId();
+            $message = $updatedCount > 0
+                ? "Sinkronisasi IOP GPS ({$appid}) berhasil: {$updatedCount} dari {$vehicles->count()} unit diperbarui."
+                : "Terhubung ke IOP GPS ({$appid}). {$vehicles->count()} IMEI dicek, belum ada data koordinat aktif dari alat.";
+
+            return response()->json([
+                'appid' => $appid,
+                'checked_count' => $vehicles->count(),
+                'updated_count' => $updatedCount,
+                'details' => $details,
+                'message' => $message,
+            ]);
+        } catch (Throwable $e) {
+            return response()->json([
+                'message' => 'Gagal sinkronisasi dengan IOP GPS: ' . $e->getMessage(),
+            ], 502);
+        }
     }
 
     // Update GPS per vehicle

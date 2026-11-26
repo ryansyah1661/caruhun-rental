@@ -80,6 +80,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/admin/tracking', [AdminVehicleController::class, 'tracking']);
     Route::put('/admin/tracking/{id}', [AdminVehicleController::class, 'updateGps']);
     Route::post('/admin/tracking/simulate-ping', [AdminVehicleController::class, 'simulatePing']);
+    Route::get('/admin/tracking/iopgps/devices', [AdminVehicleController::class, 'iopGpsDevices']);
+    Route::post('/admin/tracking/sync-iopgps', [AdminVehicleController::class, 'syncIopGps']);
 
     // Admin Pelanggan
     Route::get('/admin/customers', [AdminCustomerController::class, 'index']);

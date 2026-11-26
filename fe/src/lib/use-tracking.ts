@@ -27,6 +27,20 @@ export interface GpsVehicleItem {
   has_gps: boolean;
 }
 
+export interface IopGpsDeviceItem {
+  imei: string;
+  device_name: string;
+  device_type: string;
+  sim_number: string | null;
+  license_number: string | null;
+  iop_status: string;
+  linked_vehicle: {
+    id: string;
+    name: string;
+    nopol: string;
+  } | null;
+}
+
 export interface TrackingResponse {
   vehicles: GpsVehicleItem[];
   stats: {
@@ -37,6 +51,7 @@ export interface TrackingResponse {
     offline: number;
   };
   provider: string;
+  iopgps_appid?: string;
   api_status: string;
   message: string;
 }

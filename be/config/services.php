@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'iopgps' => [
+        'base_url' => env('IOPGPS_BASE_URL', 'https://open.iopgps.com'),
+        'appid' => env('IOPGPS_APPID', 'testdemo'),
+        'secret_key' => env('IOPGPS_SECRET_KEY', 'rHW3agj3$uc#8vPB7qPkl8K#exdaf&bY'),
+    ],
+
 ];
