@@ -222,6 +222,10 @@ class AdminArrivalController extends Controller
             'withDriver' => (bool) $booking->with_driver,
             'destination' => $destination,
             'notes' => $booking->notes,
+            'price' => (int) ($booking->price ?? 0),
+            'paidAmount' => (int) ($booking->paid_amount ?? 0),
+            'remainingAmount' => max(0, (int) ($booking->price ?? 0) - (int) ($booking->paid_amount ?? 0)),
+            'paymentStatus' => ($booking->payment_status === 'paid' || ($booking->price > 0 && ($booking->paid_amount ?? 0) >= $booking->price)) ? 'paid' : 'unpaid',
 
             'customer' => [
                 'id' => $booking->customer ? (string) $booking->customer->id : null,
@@ -242,8 +246,10 @@ class AdminArrivalController extends Controller
 
             // Data Saat Kendaraan Berangkat Keluar Pool
             'departure' => [
-                'odometer' => $departureHandover ? $departureHandover->odometer : 12450,
+                'odometer' => $departureHandover ? $departureHandover->odometer : 0,
                 'fuelLevel' => $departureHandover ? $departureHandover->fuel_level : 100,
+                'fuelPhoto' => is_array($departureData) ? $urlHelper($departureData['fuel_photo'] ?? null) : null,
+                'fuelRangeKm' => is_array($departureData) ? ($departureData['fuel_range_km'] ?? null) : null,
                 'handedAt' => $departureHandover && $departureHandover->handed_at ? $departureHandover->handed_at->translatedFormat('d M Y, H:i') : null,
                 'conditionNotes' => is_array($departureData) ? ($departureData['notes'] ?? '') : ($departureHandover ? $departureHandover->condition_notes : ''),
                 'guarantee' => is_array($departureData) && isset($departureData['guarantee']) ? [
@@ -358,7 +364,8 @@ class AdminArrivalController extends Controller
             return null;
         };
 
-        // Simpan 5 foto dokumentasi masuk + 1 foto kerusakan jika ada
+        // Simpan foto BBM akhir & foto kerusakan jika ada
+        $photoFuelEnd = $saveFile($request->input('fuel_photo_end') ?: $request->file('fuel_photo_end'), 'inspections');
         $photoFront = $saveFile($request->input('photo_front') ?: $request->file('photo_front'), 'inspections');
         $photoRear = $saveFile($request->input('photo_rear') ?: $request->file('photo_rear'), 'inspections');
         $photoLeft = $saveFile($request->input('photo_left') ?: $request->file('photo_left'), 'inspections');
@@ -366,18 +373,46 @@ class AdminArrivalController extends Controller
         $photoOdometer = $saveFile($request->input('photo_odometer') ?: $request->file('photo_odometer'), 'inspections');
         $photoDamage = $saveFile($request->input('photo_damage') ?: $request->file('photo_damage'), 'claims');
 
+        if ($conditionStatus === 'damaged' && (! $photoDamage || trim((string) $damageDescription) === '')) {
+            return response()->json([
+                'message' => 'Jika kondisi bodi Tidak Mulus (Ada Baret), wajib mengunggah foto bagian baret dan mengisi deskripsi lokasinya.',
+            ], 422);
+        }
+
+        // Update pelunasan jika ada input pembayaran saat pengembalian
+        $totalPrice = (int) ($booking->price ?? 0);
+        $paidAmount = $request->has('paid_amount')
+            ? (int) $request->input('paid_amount')
+            : (int) ($booking->paid_amount ?? 0);
+        $paymentStatusInput = $request->input('payment_status');
+        if ($paymentStatusInput === 'paid') {
+            $paidAmount = max($totalPrice, $paidAmount);
+        }
+        $finalPaymentStatus = ($totalPrice === 0 || $paidAmount >= $totalPrice || $paymentStatusInput === 'paid')
+            ? 'paid'
+            : 'unpaid';
+
         // Susun payload terstruktur condition_notes
         $arrivalPayload = [
             'condition_status' => $conditionStatus,
             'notes' => $conditionNotes,
+            'fuel_photo_end' => $photoFuelEnd,
+            'fuel_range_km_end' => $request->input('fuel_range_km_end'),
             'damage_description' => $damageDescription,
             'estimated_cost' => $estimatedCost,
             'checklist' => $checklist,
+            'payment' => [
+                'status' => $finalPaymentStatus,
+                'total_price' => $totalPrice,
+                'paid_amount' => $paidAmount,
+                'remaining_amount' => max(0, $totalPrice - $paidAmount),
+            ],
             'guarantee' => [
                 'action' => $guaranteeAction,
                 'notes' => $guaranteeNotes,
             ],
             'photos' => [
+                'fuel_end' => $photoFuelEnd,
                 'front' => $photoFront,
                 'rear' => $photoRear,
                 'left' => $photoLeft,
@@ -388,7 +423,7 @@ class AdminArrivalController extends Controller
             'checked_at' => Carbon::now()->toIso8601String(),
         ];
 
-        DB::transaction(function () use ($booking, $fuelPercent, $odometerInt, $arrivalPayload, $conditionStatus, $damageDescription) {
+        DB::transaction(function () use ($booking, $fuelPercent, $odometerInt, $arrivalPayload, $conditionStatus, $damageDescription, $paidAmount, $finalPaymentStatus) {
             // 1. Simpan atau update Handover type 'arrival'
             $handover = Handover::where('booking_id', $booking->id)
                 ->where('type', 'arrival')
@@ -407,12 +442,16 @@ class AdminArrivalController extends Controller
             $handover->condition_notes = json_encode($arrivalPayload, JSON_UNESCAPED_SLASHES);
             $handover->save();
 
-            // 2. Update status Booking
+            // 2. Update status Booking & pelunasan
             $booking->status = 'completed';
+            $booking->paid_amount = $paidAmount;
+            $booking->payment_status = $finalPaymentStatus;
             $booking->save();
 
-            // 3. Update status Armada Kendaraan
+            // 3. Update status & KM Saat Ini Armada Kendaraan dari inputan KM Akhir
             if ($booking->vehicle) {
+                $booking->vehicle->current_km = $odometerInt;
+                $booking->vehicle->odometer = number_format($odometerInt, 0, ',', '.') . ' km';
                 if ($conditionStatus === 'damaged') {
                     // Jika ada kerusakan baru, arahkan kendaraan ke status Perawatan / Maintenance
                     $booking->vehicle->status = 'maintenance';

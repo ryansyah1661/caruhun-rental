@@ -277,7 +277,7 @@ export default function ArrivalPage() {
                                 ? "bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200"
                                 : "bg-amber-600 hover:bg-amber-700 text-white"
                             }`}>
-                            {item.status === "Inspeksi Selesai" ? "Lihat Hasil Cek" : "Proses Check-In"}
+                            {item.status === "Inspeksi Selesai" ? "Lihat Hasil Cek" : "Proses"}
                           </Link>
                         </div>
                       </td>

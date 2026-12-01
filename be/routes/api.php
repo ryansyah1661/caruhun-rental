@@ -36,6 +36,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/admin/dashboard', [AdminDashboardController::class, 'index']);
 
     // Admin Bookings & Kalender
+    Route::get('/admin/bookings/form-options', [AdminBookingController::class, 'formOptions']);
     Route::get('/admin/bookings', [AdminBookingController::class, 'index']);
     Route::post('/admin/bookings', [AdminBookingController::class, 'store']);
     Route::get('/admin/bookings/{id}', [AdminBookingController::class, 'show']);

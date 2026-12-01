@@ -2,27 +2,9 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import { useVehicles } from "@/lib/use-vehicles";
+import { useVehicles, VehicleItem } from "@/lib/use-vehicles";
 import { api } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
-
-interface VehicleItem {
-  id: string;
-  name: string;
-  brand?: string;
-  model?: string;
-  nopol: string;
-  category: string;
-  transmission: string;
-  year: number;
-  status: string;
-  daily_price?: number;
-  odometer: string;
-  notes?: string;
-  gps_device_id?: string | null;
-  gps_provider?: string;
-  gps_status?: string;
-}
 
 export default function VehiclesPage() {
   const qc = useQueryClient();
@@ -36,6 +18,8 @@ export default function VehiclesPage() {
   const [editNopol, setEditNopol] = useState("");
   const [editStatus, setEditStatus] = useState("Tersedia");
   const [editPrice, setEditPrice] = useState<number>(0);
+  const [editCurrentKm, setEditCurrentKm] = useState<number>(0);
+  const [editNextServiceKm, setEditNextServiceKm] = useState<number>(0);
   const [editNotes, setEditNotes] = useState<string>("");
   const [deletingVehicle, setDeletingVehicle] = useState<VehicleItem | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -72,6 +56,8 @@ export default function VehiclesPage() {
     setEditNopol(v.nopol);
     setEditStatus(v.status);
     setEditPrice(v.daily_price || 0);
+    setEditCurrentKm(v.current_km || 0);
+    setEditNextServiceKm(v.next_service_km || (v.current_km ? v.current_km + 5000 : 5000));
     setEditNotes(v.notes || "");
   };
 
@@ -85,6 +71,8 @@ export default function VehiclesPage() {
         plate_number: editNopol.trim(),
         status: editStatus,
         daily_price: editPrice,
+        current_km: editCurrentKm,
+        next_service_km: editNextServiceKm > 0 ? editNextServiceKm : null,
         notes: editNotes,
       });
       qc.invalidateQueries({ queryKey: ["admin", "vehicles"] });
@@ -160,6 +148,25 @@ export default function VehiclesPage() {
           </Link>
         </div>
       </div>
+
+      {/* Peringatan Jadwal Servis */}
+      {vehicles.some((v) => v.service_warning === "urgent" || v.service_warning === "soon") && (
+        <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex items-start gap-3">
+          <span className="material-symbols-outlined text-amber-600 text-2xl shrink-0">build_circle</span>
+          <div className="text-xs space-y-1">
+            <h4 className="font-extrabold text-amber-950 text-sm">
+              Pengingat Jadwal Servis Armada!
+            </h4>
+            <p className="text-amber-900">
+              Terdapat{" "}
+              <strong>
+                {vehicles.filter((v) => v.service_warning === "urgent" || v.service_warning === "soon").length} unit
+              </strong>{" "}
+              yang jarak tempuhnya mendekati atau melewati batas KM Servis Berikutnya (selisih &le; 500 km / &le; 100 km).
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* KPI Status Armada (Blueprint Papan Tulis) */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -279,6 +286,7 @@ export default function VehiclesPage() {
                 <th className="px-4 py-3 text-center">Kategori</th>
                 <th className="px-4 py-3 text-center">Transmisi / Tahun</th>
                 <th className="px-4 py-3 text-center">Tarif / Hari</th>
+                <th className="px-4 py-3 text-center">KM Saat Ini / Servis</th>
                 <th className="px-4 py-3 text-center">Status Armada</th>
                 <th className="px-4 py-3 text-center">Catatan / Posisi</th>
                 <th className="px-4 py-3 text-center">Aksi</th>
@@ -302,6 +310,30 @@ export default function VehiclesPage() {
                     </td>
                     <td className="px-4 py-3.5 font-mono font-bold text-slate-900 text-right">
                       {v.daily_price ? `Rp ${v.daily_price.toLocaleString("id-ID")}` : "Rp 350.000"}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="space-y-1">
+                        <div className="font-mono text-[11px] font-bold text-slate-900">
+                          KM: {(v.current_km || 0).toLocaleString("id-ID")} km
+                        </div>
+                        <div className="font-mono text-[11px] text-slate-500">
+                          Servis: {v.next_service_km ? `${v.next_service_km.toLocaleString("id-ID")} km` : "Belum diatur"}
+                        </div>
+                        {v.service_warning === "urgent" && v.km_to_service !== null && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 border border-rose-200 text-[10px] font-extrabold">
+                            <span className="material-symbols-outlined text-[12px]">warning</span>
+                            {v.km_to_service <= 0
+                              ? `Lewat ${Math.abs(v.km_to_service).toLocaleString("id-ID")} km!`
+                              : `Sisa ${v.km_to_service} km!`}
+                          </span>
+                        )}
+                        {v.service_warning === "soon" && v.km_to_service !== null && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-extrabold">
+                            <span className="material-symbols-outlined text-[12px]">schedule</span>
+                            Sisa {v.km_to_service.toLocaleString("id-ID")} km
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3.5">
                       <div className="flex justify-center">
@@ -346,7 +378,7 @@ export default function VehiclesPage() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={7} className="text-center py-12 text-slate-400">
+                  <td colSpan={8} className="text-center py-12 text-slate-400">
                     <span className="material-symbols-outlined text-4xl block mb-2 text-slate-300">
                       directions_car
                     </span>
@@ -442,6 +474,35 @@ export default function VehiclesPage() {
                     type="number"
                     value={editPrice}
                     onChange={(e) => setEditPrice(Number(e.target.value))}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-mono font-bold focus:outline-none focus:border-amber-600"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">KM Saat Ini</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={editCurrentKm.toLocaleString("id-ID")}
+                    onChange={(e) => {
+                      const raw = e.target.value.replace(/\D/g, "");
+                      setEditCurrentKm(raw === "" ? 0 : Number(raw));
+                    }}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-mono font-bold focus:outline-none focus:border-amber-600"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">KM Servis Berikutnya</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={editNextServiceKm.toLocaleString("id-ID")}
+                    onChange={(e) => {
+                      const raw = e.target.value.replace(/\D/g, "");
+                      setEditNextServiceKm(raw === "" ? 0 : Number(raw));
+                    }}
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-mono font-bold focus:outline-none focus:border-amber-600"
                   />
                 </div>

@@ -2,12 +2,10 @@
 
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useBookings, CalendarBooking, UnitStatus } from "@/lib/use-bookings";
 
-// Daftar Bulan
 const MONTH_NAMES = [
   "Januari",
   "Februari",
@@ -23,10 +21,46 @@ const MONTH_NAMES = [
   "Desember",
 ];
 
+function toIsoDate(year: number, monthIndex: number, day: number): string {
+  return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function formatRupiah(amount: number): string {
+  return "Rp " + Number(amount || 0).toLocaleString("id-ID");
+}
+
+function normalizeWaPhone(phone: string): string {
+  const digits = (phone || "").replace(/\D/g, "");
+  if (digits.startsWith("0")) return "62" + digits.slice(1);
+  return digits;
+}
+
+function buildDefaultWaTemplate(b: CalendarBooking, officialWa: string): string {
+  const layanan = b.serviceType === "LK" ? "Lepas Kunci" : b.serviceType;
+  const kategori = b.customerCategory === "RTR" ? "Rent to Rent (RTR)" : "Customer Karhun";
+  return [
+    `Halo Kak ${b.renterName},`,
+    `Kami dari Admin Caruhun Trans (${officialWa}) mengonfirmasi jadwal sewa kendaraan Anda:`,
+    ``,
+    `• Unit / Nopol: ${b.shortNopol} (${b.unitName})`,
+    `• Layanan: ${layanan} (${kategori})`,
+    `• Mulai: ${b.startDateFull}`,
+    `• Selesai: ${b.endDateFull}`,
+    `• Durasi: ${b.duration}`,
+    `• Total Biaya: ${formatRupiah(b.totalAmount)} (${b.paymentStatus})`,
+    ``,
+    `Terima kasih telah mempercayakan perjalanan Anda kepada Caruhun Trans.`,
+  ].join("\n");
+}
+
 export default function BookingCalendarPage() {
-  const router = useRouter();
   const qc = useQueryClient();
-  const { data, isLoading, error } = useBookings();
+  const now = useMemo(() => new Date(), []);
+
+  const [currentMonth, setCurrentMonth] = useState<number>(now.getMonth());
+  const [currentYear, setCurrentYear] = useState<number>(now.getFullYear());
+
+  const { data, isLoading } = useBookings(currentMonth + 1, currentYear);
 
   // State Modal Ubah Jadwal Booking
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -38,37 +72,38 @@ export default function BookingCalendarPage() {
   const [editEndDate, setEditEndDate] = useState("");
   const [editEndTime, setEditEndTime] = useState("09:00");
   const [editStatus, setEditStatus] = useState<UnitStatus>("Dipesan");
+  const [editCategory, setEditCategory] = useState<"CTN" | "RTR">("CTN");
   const [isSavingSchedule, setIsSavingSchedule] = useState(false);
   const [scheduleMsg, setScheduleMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
+  // State Modal WhatsApp Gateway
+  const [isWaModalOpen, setIsWaModalOpen] = useState(false);
+  const [officialWaNumber, setOfficialWaNumber] = useState<string>("6281111882026");
+  const [waMessage, setWaMessage] = useState<string>("");
+  const [waTargetPhone, setWaTargetPhone] = useState<string>("");
+  const [waCopied, setWaCopied] = useState(false);
+
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [tableFilterStatus, setTableFilterStatus] = useState<string>("Semua Status");
-
-  // State Bulan & Tahun Aktif (Default Oktober 2026 sesuai mockup)
-  const [currentMonth, setCurrentMonth] = useState<number>(9);
-  const [currentYear, setCurrentYear] = useState<number>(2026);
-
-  // State untuk Dropdown Pilihan Bulan di Header
   const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState<boolean>(false);
   const monthDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Data bookings dari PostgreSQL via Laravel API
   const allBookings = useMemo(() => data?.bookings || [], [data?.bookings]);
-
-  // State Booking Aktif di Drawer Kanan
   const [activeBooking, setActiveBooking] = useState<CalendarBooking | null>(null);
 
-  // Set default active booking saat data selesai dimuat
-  const hasInitializedActive = useRef<boolean>(false);
   useEffect(() => {
-    if (hasInitializedActive.current || allBookings.length === 0) return;
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("caruhun_official_wa");
+      if (saved) setOfficialWaNumber(saved);
+    }
+  }, []);
 
-    const currentMonthMatch = allBookings.find((b) => b.month === currentMonth && b.year === currentYear);
-    setActiveBooking(currentMonthMatch || allBookings[0]);
-    hasInitializedActive.current = true;
-  }, [allBookings, currentMonth, currentYear]);
+  useEffect(() => {
+    if (!activeBooking && allBookings.length > 0) {
+      setActiveBooking(allBookings[0]);
+    }
+  }, [allBookings, activeBooking]);
 
-  // Tutup dropdown saat klik di luar
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (monthDropdownRef.current && !monthDropdownRef.current.contains(event.target as Node)) {
@@ -79,23 +114,24 @@ export default function BookingCalendarPage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const handleOpenWaModal = (booking: CalendarBooking) => {
+    setWaTargetPhone(booking.renterPhone || "");
+    setWaMessage(buildDefaultWaTemplate(booking, officialWaNumber));
+    setWaCopied(false);
+    setIsWaModalOpen(true);
+  };
+
   const handleOpenEditModal = (booking: CalendarBooking) => {
     setEditingBooking(booking);
     setEditRenterName(booking.renterName || "");
     setEditRenterPhone(booking.renterPhone || "");
     setEditStatus(booking.status);
+    setEditCategory(booking.customerCategory === "RTR" ? "RTR" : "CTN");
     setScheduleMsg(null);
-
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const m = pad(booking.month + 1);
-    const d = pad(booking.date);
-    setEditStartDate(`${booking.year}-${m}-${d}`);
+    setEditStartDate(booking.startDate);
     setEditStartTime("09:00");
-
-    const nextDay = Math.min(28, booking.date + 2);
-    setEditEndDate(`${booking.year}-${m}-${pad(nextDay)}`);
+    setEditEndDate(booking.endDate);
     setEditEndTime("09:00");
-
     setIsEditModalOpen(true);
   };
 
@@ -113,6 +149,7 @@ export default function BookingCalendarPage() {
         start_at: startAt,
         end_at: endAt,
         status: editStatus,
+        customer_category: editCategory,
         renter_name: editRenterName,
         renter_phone: editRenterPhone,
       });
@@ -120,63 +157,103 @@ export default function BookingCalendarPage() {
       setScheduleMsg({ type: "success", text: "Data booking & jadwal berhasil diperbarui!" });
       qc.invalidateQueries({ queryKey: ["admin", "bookings"] });
 
-      // Perbarui juga data di state activeBooking jika ID cocok
-      if (activeBooking && activeBooking.id === editingBooking.id) {
-        setActiveBooking((prev) =>
-          prev
-            ? {
-                ...prev,
-                status: editStatus,
-                renterName: editRenterName,
-                renterPhone: editRenterPhone,
-                startDateFull: `${editStartDate} • ${editStartTime} WIB`,
-                endDateFull: `${editEndDate} • ${editEndTime} WIB`,
-              }
-            : null,
-        );
-      }
-
       setTimeout(() => {
         setIsEditModalOpen(false);
         setScheduleMsg(null);
-      }, 1000);
+      }, 900);
     } catch (err: any) {
       setScheduleMsg({
         type: "error",
-        text: err.response?.data?.message || "Gagal mengubah jadwal booking. Coba beberapa saat lagi.",
+        text: err.response?.data?.message || "Gagal mengubah jadwal booking.",
       });
     } finally {
       setIsSavingSchedule(false);
     }
   };
 
-  // Generate Hari dalam Kalender berdasarkan Bulan & Tahun yang dipilih
-  const daysInMonth = useMemo(() => {
-    const days = [];
-    const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
-
-    for (let i = 1; i <= totalDays; i++) {
-      days.push({
-        date: i,
-        isCurrentMonth: true,
-      });
-    }
-
-    return days;
-  }, [currentMonth, currentYear]);
-
-  // Filter Bookings Kalender berdasarkan Kategori Mobil & Bulan/Tahun
+  // Filter Bookings Kalender berdasarkan Kategori Mobil
   const filteredBookings = useMemo(() => {
     return allBookings.filter((b) => {
-      const matchesCategory =
-        selectedCategory === "all" || (b.category || "").toLowerCase() === selectedCategory.toLowerCase();
-      const matchesMonth = b.month === currentMonth;
-      const matchesYear = b.year === currentYear;
-      return matchesCategory && matchesMonth && matchesYear;
+      return selectedCategory === "all" || (b.category || "").toLowerCase() === selectedCategory.toLowerCase();
     });
-  }, [allBookings, selectedCategory, currentMonth, currentYear]);
+  }, [allBookings, selectedCategory]);
 
-  // Filter Bookings untuk Tabel di Bawah
+  // Susun minggu-minggu kalender (7 kolom: Min..Sab) agar rentang multi-hari menyambung & multi-unit tersusun ke bawah
+  const calendarWeeks = useMemo(() => {
+    const firstDayOfMonth = new Date(currentYear, currentMonth, 1).getDay(); // 0=Min..6=Sab
+    const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+    const cells: Array<{ day: number | null; iso: string | null }> = [];
+    for (let i = 0; i < firstDayOfMonth; i++) {
+      cells.push({ day: null, iso: null });
+    }
+    for (let d = 1; d <= totalDays; d++) {
+      cells.push({ day: d, iso: toIsoDate(currentYear, currentMonth, d) });
+    }
+    while (cells.length % 7 !== 0) {
+      cells.push({ day: null, iso: null });
+    }
+
+    const weeks: Array<{
+      cells: Array<{ day: number | null; iso: string | null }>;
+      bars: Array<{ booking: CalendarBooking; startCol: number; span: number; continuesLeft: boolean; continuesRight: boolean }>;
+    }> = [];
+
+    for (let w = 0; w < cells.length; w += 7) {
+      const weekCells = cells.slice(w, w + 7);
+      const validCells = weekCells.filter((c) => c.iso !== null);
+      const weekStartIso = validCells[0]?.iso || "";
+      const weekEndIso = validCells[validCells.length - 1]?.iso || "";
+
+      const bars: Array<{
+        booking: CalendarBooking;
+        startCol: number;
+        span: number;
+        continuesLeft: boolean;
+        continuesRight: boolean;
+      }> = [];
+
+      if (weekStartIso && weekEndIso) {
+        for (const b of filteredBookings) {
+          if (b.endDate < weekStartIso || b.startDate > weekEndIso) continue;
+
+          let startCol = weekCells.findIndex((c) => c.iso === b.startDate);
+          let continuesLeft = false;
+          if (startCol === -1) {
+            startCol = weekCells.findIndex((c) => c.iso !== null);
+            continuesLeft = b.startDate < weekStartIso;
+          }
+
+          let endCol = weekCells.findIndex((c) => c.iso === b.endDate);
+          let continuesRight = false;
+          if (endCol === -1) {
+            for (let idx = 6; idx >= 0; idx--) {
+              if (weekCells[idx].iso !== null) {
+                endCol = idx;
+                break;
+              }
+            }
+            continuesRight = b.endDate > weekEndIso;
+          }
+
+          if (startCol !== -1 && endCol >= startCol) {
+            bars.push({
+              booking: b,
+              startCol,
+              span: endCol - startCol + 1,
+              continuesLeft,
+              continuesRight,
+            });
+          }
+        }
+      }
+
+      weeks.push({ cells: weekCells, bars });
+    }
+
+    return weeks;
+  }, [currentMonth, currentYear, filteredBookings]);
+
   const tableBookings = useMemo(() => {
     return allBookings.filter((b) => {
       if (tableFilterStatus === "Semua Status") return true;
@@ -184,12 +261,6 @@ export default function BookingCalendarPage() {
     });
   }, [allBookings, tableFilterStatus]);
 
-  // Helper untuk Mendapatkan Booking di Tanggal Tertentu
-  const getBookingsForDate = (date: number) => {
-    return filteredBookings.filter((b) => b.date === date);
-  };
-
-  // Navigasi Bulan Mundur
   const handlePrevMonth = () => {
     if (currentMonth === 0) {
       setCurrentMonth(11);
@@ -199,7 +270,6 @@ export default function BookingCalendarPage() {
     }
   };
 
-  // Navigasi Bulan Maju
   const handleNextMonth = () => {
     if (currentMonth === 11) {
       setCurrentMonth(0);
@@ -209,18 +279,7 @@ export default function BookingCalendarPage() {
     }
   };
 
-  // Pilih Bulan & Tahun Spesifik
-  const handleSelectMonthYear = (monthIndex: number, year: number) => {
-    setCurrentMonth(monthIndex);
-    setCurrentYear(year);
-    setIsMonthDropdownOpen(false);
-  };
-
-  // Handler klik tombol Detail pada tabel
-  const handleViewDetail = (booking: CalendarBooking) => {
-    setActiveBooking(booking);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  const todayIso = toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
 
   if (isLoading) {
     return <BookingsPageSkeleton />;
@@ -234,55 +293,32 @@ export default function BookingCalendarPage() {
           <div className="flex items-center gap-2 text-xs text-slate-400 mb-1 font-medium">
             <span>Operasional</span> &rsaquo; <span className="text-slate-800 font-bold">Kalender Booking</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Manajemen Reservasi & Jadwal Unit</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Kalender & Jadwal Booking Unit</h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Pantau ketersediaan armada, status penyewaan harian, dan serah terima kendaraan.
+            Tampilan blok multi-hari menyambung, multi-unit tersusun rapi, dan kode warna Karhun vs RTR.
           </p>
         </div>
 
-        {/* Filter & Tombol Buat Booking Baru */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <div className="flex items-center bg-slate-50 rounded-xl p-1 border border-slate-200 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => setSelectedCategory("all")}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                selectedCategory === "all"
-                  ? "bg-white text-slate-900 font-bold shadow-2xs"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}>
-              Semua
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedCategory("mpv")}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                selectedCategory === "mpv"
-                  ? "bg-white text-slate-900 font-bold shadow-2xs"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}>
-              MPV
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedCategory("city")}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                selectedCategory === "city"
-                  ? "bg-white text-slate-900 font-bold shadow-2xs"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}>
-              City Car
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedCategory("minibus")}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                selectedCategory === "minibus"
-                  ? "bg-white text-slate-900 font-bold shadow-2xs"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}>
-              Minibus
-            </button>
+            {[
+              { key: "all", label: "Semua" },
+              { key: "mpv", label: "MPV" },
+              { key: "city", label: "City Car" },
+              { key: "minibus", label: "Minibus" },
+            ].map((cat) => (
+              <button
+                key={cat.key}
+                type="button"
+                onClick={() => setSelectedCategory(cat.key)}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                  selectedCategory === cat.key
+                    ? "bg-white text-slate-900 font-bold shadow-2xs"
+                    : "text-slate-500 hover:text-slate-900"
+                }`}>
+                {cat.label}
+              </button>
+            ))}
           </div>
 
           <Link
@@ -318,9 +354,8 @@ export default function BookingCalendarPage() {
                 </span>
               </button>
 
-              {/* Popover Pilihan Bulan */}
               {isMonthDropdownOpen && (
-                <div className="absolute top-10 left-0 w-64 bg-white rounded-2xl shadow-xl border border-slate-200/80 p-3 z-30 animate-in fade-in zoom-in-95 duration-100">
+                <div className="absolute top-10 left-0 w-64 bg-white rounded-2xl shadow-xl border border-slate-200/80 p-3 z-30">
                   <div className="text-[10px] font-extrabold uppercase text-slate-400 tracking-wider px-2 py-1 mb-1">
                     Pilih Bulan Tahun {currentYear}
                   </div>
@@ -329,7 +364,10 @@ export default function BookingCalendarPage() {
                       <button
                         key={name}
                         type="button"
-                        onClick={() => handleSelectMonthYear(idx, currentYear)}
+                        onClick={() => {
+                          setCurrentMonth(idx);
+                          setIsMonthDropdownOpen(false);
+                        }}
                         className={`py-1.5 px-2 rounded-xl text-xs font-bold transition-all text-center cursor-pointer ${
                           idx === currentMonth
                             ? "bg-amber-600 text-white shadow-2xs"
@@ -343,14 +381,14 @@ export default function BookingCalendarPage() {
                     <button
                       type="button"
                       onClick={() => setCurrentYear((prev) => prev - 1)}
-                      className="text-xs font-bold text-slate-500 hover:text-slate-900">
+                      className="text-xs font-bold text-slate-500 hover:text-slate-900 cursor-pointer">
                       &laquo; {currentYear - 1}
                     </button>
                     <span className="text-xs font-mono font-bold text-slate-900">{currentYear}</span>
                     <button
                       type="button"
                       onClick={() => setCurrentYear((prev) => prev + 1)}
-                      className="text-xs font-bold text-slate-500 hover:text-slate-900">
+                      className="text-xs font-bold text-slate-500 hover:text-slate-900 cursor-pointer">
                       {currentYear + 1} &raquo;
                     </button>
                   </div>
@@ -369,8 +407,8 @@ export default function BookingCalendarPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setCurrentMonth(9);
-                  setCurrentYear(2026);
+                  setCurrentMonth(now.getMonth());
+                  setCurrentYear(now.getFullYear());
                 }}
                 className="px-3 h-9 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-600 transition-colors cursor-pointer">
                 Bulan Ini
@@ -396,113 +434,81 @@ export default function BookingCalendarPage() {
             <div>Sab</div>
           </div>
 
-          {/* Grid Tanggal Kalender */}
-          <div className="grid grid-cols-7 gap-2">
-            {daysInMonth.map((day) => {
-              const bookingsOnThisDate = getBookingsForDate(day.date);
-              const isSelected = activeBooking?.date === day.date && activeBooking?.month === currentMonth;
-
-              return (
-                <div
-                  key={day.date}
-                  onClick={() => {
-                    if (bookingsOnThisDate.length > 0) {
-                      setActiveBooking(bookingsOnThisDate[0]);
-                    }
-                  }}
-                  className={`min-h-[105px] p-2 rounded-2xl border transition-all flex flex-col justify-between ${
-                    isSelected
-                      ? "border-amber-500 bg-amber-50/30 ring-2 ring-amber-500/20 shadow-xs"
-                      : "border-slate-100 hover:border-slate-300 hover:bg-slate-50/50"
-                  } ${bookingsOnThisDate.length > 0 ? "cursor-pointer" : ""}`}>
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`text-xs font-extrabold w-6 h-6 flex items-center justify-center rounded-full ${
-                        isSelected
-                          ? "bg-amber-600 text-white"
-                          : day.date === 24 && currentMonth === 9
-                            ? "bg-amber-100 text-amber-800"
-                            : "text-slate-800"
-                      }`}>
-                      {day.date}
-                    </span>
-
-                    {bookingsOnThisDate.length > 0 && (
-                      <span className="text-[10px] font-extrabold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded-md">
-                        {bookingsOnThisDate.length} unit
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Daftar Unit Booking pada Tanggal Tersebut */}
-                  <div className="space-y-1.5 mt-1.5 flex-1">
-                    {bookingsOnThisDate.map((b) => {
-                      const isCurrentActive = activeBooking?.id === b.id;
-
-                      const statusColors: Record<UnitStatus, string> = {
-                        Tersedia: "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100",
-                        Disewa: "bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100",
-                        Dipesan: "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100",
-                        Servis: "bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100",
-                        Selesai: "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100",
-                      };
-
-                      return (
-                        <div
-                          key={b.id}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveBooking(b);
-                          }}
-                          className={`px-2 py-1 rounded-xl border text-[11px] font-bold flex flex-col gap-0.5 transition-all cursor-pointer ${
-                            statusColors[b.status]
-                          } ${isCurrentActive ? "ring-2 ring-amber-600 shadow-xs" : ""}`}>
-                          <div className="flex items-center justify-between">
-                            <span className="flex items-center gap-1 truncate">
-                              <span className="material-symbols-outlined text-[13px]">
-                                {b.status === "Servis" ? "build" : "directions_car"}
-                              </span>
-                              <strong className="truncate">{b.unitCode || b.unitInitial || "UNIT"}</strong>
-                            </span>
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                b.status === "Disewa"
-                                  ? "bg-sky-500"
-                                  : b.status === "Dipesan"
-                                    ? "bg-amber-500"
-                                    : b.status === "Servis"
-                                      ? "bg-rose-500"
-                                      : "bg-emerald-500"
-                              }`}
-                            />
-                          </div>
-                          <span className="text-[9px] font-mono opacity-80 truncate">{b.shortNopol}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
+          {/* Grid Mingguan: Blok Rentang Multi-Hari Menyambung + Multi-Unit Berurutan ke Bawah */}
+          <div className="border border-slate-200 rounded-2xl overflow-hidden divide-y divide-slate-200">
+            {calendarWeeks.map((week, wIdx) => (
+              <div key={wIdx} className="bg-white">
+                {/* Baris Nomor Tanggal */}
+                <div className="grid grid-cols-7 divide-x divide-slate-100">
+                  {week.cells.map((cell, cIdx) => {
+                    const isToday = cell.iso === todayIso;
+                    return (
+                      <div
+                        key={cIdx}
+                        className={`px-2 pt-2 pb-1 min-h-[34px] flex items-center justify-between ${
+                          cell.day === null ? "bg-slate-50/70" : "bg-white"
+                        }`}>
+                        {cell.day !== null && (
+                          <span
+                            className={`text-xs font-extrabold w-6 h-6 flex items-center justify-center rounded-full ${
+                              isToday ? "bg-amber-600 text-white" : "text-slate-800"
+                            }`}>
+                            {cell.day}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
+
+                {/* Baris Blok Booking Multi-Hari (Setiap unit punya baris sendiri, berurutan ke bawah) */}
+                <div className="px-1 pb-2.5 space-y-1 min-h-[54px]">
+                  {week.bars.map((bar) => {
+                    const b = bar.booking;
+                    const isRtr = b.customerCategory === "RTR";
+                    const isSelected = activeBooking?.id === b.id;
+
+                    // Hanya 2 warna: Kuning (Karhun / CTN) & Hijau Tua (RTR)
+                    const colorClass = isRtr
+                      ? "bg-emerald-800 text-white border-emerald-950 hover:bg-emerald-900"
+                      : "bg-amber-300 text-slate-900 border-amber-400 hover:bg-amber-400";
+
+                    const roundedClass = `${bar.continuesLeft ? "rounded-l-none" : "rounded-l-lg"} ${
+                      bar.continuesRight ? "rounded-r-none" : "rounded-r-lg"
+                    }`;
+
+                    return (
+                      <div key={`${wIdx}-${b.id}`} className="grid grid-cols-7 gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setActiveBooking(b)}
+                          style={{
+                            gridColumnStart: bar.startCol + 1,
+                            gridColumnEnd: `span ${bar.span}`,
+                          }}
+                          title={`${b.shortNopol} (${b.startDateFull} - ${b.endDateFull})`}
+                          className={`px-2 py-1 border text-[11px] font-mono font-extrabold text-left truncate transition-all cursor-pointer ${colorClass} ${roundedClass} ${
+                            isSelected ? "ring-2 ring-slate-900 shadow-xs" : ""
+                          }`}>
+                          {b.shortNopol}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
 
-          {/* Legenda Status */}
-          <div className="flex flex-wrap items-center gap-4 pt-3 border-t border-slate-100 text-xs font-semibold text-slate-500">
-            <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-              <span>Dipesan</span>
+          {/* Legenda Warna: Hanya 2 Warna (Kuning = Karhun, Hijau Tua = RTR) */}
+          <div className="flex flex-wrap items-center gap-5 pt-3 border-t border-slate-100 text-xs font-bold text-slate-700">
+            <div className="flex items-center gap-2">
+              <span className="w-4 h-4 rounded-md bg-amber-300 border border-amber-400 inline-block" />
+              <span>User Langsung (Karhun / CTN)</span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-sky-500" />
-              <span>Sedang Disewa</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-              <span>Perawatan / Bengkel</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-              <span>Selesai</span>
+            <div className="flex items-center gap-2">
+              <span className="w-4 h-4 rounded-md bg-emerald-800 border border-emerald-950 inline-block" />
+              <span>Rent to Rent (RTR)</span>
             </div>
           </div>
         </div>
@@ -510,25 +516,25 @@ export default function BookingCalendarPage() {
         {/* Kolom Drawer Informasi Booking Aktif (4 Kolom) */}
         <div className="xl:col-span-4 space-y-5">
           {activeBooking ? (
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs space-y-5 animate-in fade-in duration-200">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs space-y-5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
-                  <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest">
-                    Kode Booking
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                    Kategori Penyewa
                   </span>
-                  <h3 className="font-mono font-extrabold text-sm text-slate-900">{activeBooking.bookingCode}</h3>
+                  <div className="mt-1">
+                    <span
+                      className={`inline-flex px-2.5 py-1 rounded-full text-xs font-extrabold border ${
+                        activeBooking.customerCategory === "RTR"
+                          ? "bg-emerald-800 text-white border-emerald-950"
+                          : "bg-amber-300 text-slate-900 border-amber-400"
+                      }`}>
+                      {activeBooking.customerCategory === "RTR" ? "Rent to Rent (RTR)" : "User Langsung (Karhun)"}
+                    </span>
+                  </div>
                 </div>
-                <span
-                  className={`px-3 py-1 rounded-full text-xs font-bold border ${
-                    activeBooking.status === "Disewa"
-                      ? "bg-sky-50 text-sky-700 border-sky-200"
-                      : activeBooking.status === "Dipesan"
-                        ? "bg-amber-50 text-amber-700 border-amber-200"
-                        : activeBooking.status === "Servis"
-                          ? "bg-rose-50 text-rose-700 border-rose-200"
-                          : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  }`}>
-                  {activeBooking.status}
+                <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">
+                  {activeBooking.serviceType === "LK" ? "Lepas Kunci" : activeBooking.serviceType}
                 </span>
               </div>
 
@@ -541,89 +547,77 @@ export default function BookingCalendarPage() {
                       <span className="material-symbols-outlined text-[22px]">directions_car</span>
                     </div>
                     <div>
-                      <h4 className="font-extrabold text-sm text-slate-900">{activeBooking.unitName}</h4>
-                      <p className="text-xs font-mono font-semibold text-slate-500 mt-0.5">
-                        {activeBooking.shortNopol}
-                      </p>
+                      <h4 className="font-mono font-extrabold text-sm text-slate-900">{activeBooking.shortNopol}</h4>
+                      <p className="text-xs font-semibold text-slate-500 mt-0.5">{activeBooking.unitName}</p>
                     </div>
                   </div>
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 shadow-2xs">
-                    {activeBooking.category}
-                  </span>
                 </div>
               </div>
 
               {/* Detail Penyewa */}
               <div className="space-y-1.5">
                 <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Informasi Penyewa</span>
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center">
-                      {activeBooking.renterName.substring(0, 2).toUpperCase()}
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-xs text-slate-900">{activeBooking.renterName}</h4>
-                      <p className="text-xs font-mono text-slate-500 mt-0.5">{activeBooking.renterPhone}</p>
-                    </div>
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-full bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center">
+                    {activeBooking.renterName.substring(0, 2).toUpperCase()}
                   </div>
-                  <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-600">
-                    <span className="flex items-center gap-1 text-emerald-600 font-semibold">
-                      <span className="material-symbols-outlined text-[14px]">verified</span>
-                      <span>KTP Terverifikasi</span>
-                    </span>
-                    <span className="flex items-center gap-1 text-sky-600 font-semibold">
-                      <span className="material-symbols-outlined text-[14px]">badge</span>
-                      <span>SIM A Aktif</span>
-                    </span>
+                  <div>
+                    <h4 className="font-bold text-xs text-slate-900">{activeBooking.renterName}</h4>
+                    <p className="text-xs font-mono text-slate-500 mt-0.5">{activeBooking.renterPhone || "-"}</p>
                   </div>
                 </div>
               </div>
 
-              {/* Jadwal Sewa */}
+              {/* Jadwal & Total Biaya */}
               <div className="space-y-1.5">
                 <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider">
-                  Jadwal & Penyerahan
+                  Jadwal & Biaya Sewa
                 </span>
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2.5 text-xs">
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2 text-xs">
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">Mulai Sewa (Pick-up):</span>
+                    <span className="text-slate-500">Mulai:</span>
                     <span className="font-bold text-slate-900">{activeBooking.startDateFull}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">Pengembalian (Drop-off):</span>
+                    <span className="text-slate-500">Selesai:</span>
                     <span className="font-bold text-slate-900">{activeBooking.endDateFull}</span>
                   </div>
                   <div className="pt-2 border-t border-slate-200/60 flex justify-between items-center font-bold">
-                    <span className="text-slate-700">Durasi Sewa:</span>
-                    <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-xs">
-                      {activeBooking.duration}
-                    </span>
+                    <span className="text-slate-700">Durasi (Inklusif):</span>
+                    <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">{activeBooking.duration}</span>
+                  </div>
+                  <div className="flex justify-between items-center font-bold">
+                    <span className="text-slate-700">Total Biaya:</span>
+                    <span className="text-slate-900">{formatRupiah(activeBooking.totalAmount)}</span>
                   </div>
                 </div>
               </div>
 
-              {/* Aksi Cepat */}
+              {/* Aksi Cepat + WhatsApp Gateway */}
               <div className="pt-2 space-y-2">
                 <Link
-                  href={`/admin/inspections/keluar?booking=${activeBooking.bookingCode}`}
+                  href="/admin/departures"
                   className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer">
                   <span className="material-symbols-outlined text-[16px]">key</span>
-                  <span>Mulai Serah Terima Armada</span>
+                  <span>Proses Keberangkatan</span>
                 </Link>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => handleOpenEditModal(activeBooking)}
                     className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors cursor-pointer">
                     Ubah Jadwal
                   </button>
+                  <Link
+                    href={`/admin/invoices?bookingId=${activeBooking.id}`}
+                    className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-1 transition-colors">
+                    <span className="material-symbols-outlined text-[15px]">receipt_long</span>
+                    <span>Invoice</span>
+                  </Link>
                   <button
                     type="button"
-                    onClick={() => {
-                      const cleanPhone = activeBooking.renterPhone.replace(/\D/g, "");
-                      window.open(`https://wa.me/${cleanPhone}`, "_blank");
-                    }}
+                    onClick={() => handleOpenWaModal(activeBooking)}
                     className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
                     <span className="material-symbols-outlined text-[16px]">chat</span>
                     <span>WhatsApp</span>
@@ -635,19 +629,19 @@ export default function BookingCalendarPage() {
             <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-slate-400 space-y-3">
               <span className="material-symbols-outlined text-4xl text-slate-300">event_busy</span>
               <p className="text-xs font-semibold">
-                Pilih salah satu tanggal atau unit di kalender untuk melihat detail jadwal.
+                Pilih salah satu blok plat nomor di kalender untuk melihat detail jadwal.
               </p>
             </div>
           )}
         </div>
       </div>
 
-      {/* Tabel Ringkasan Seluruh Transaksi Booking di Bawah */}
+      {/* Tabel Ringkasan Seluruh Transaksi Booking */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div>
-            <h2 className="text-base font-extrabold text-slate-900">Daftar Rental Transaksi</h2>
-            <p className="text-xs text-slate-500">Rekapitulasi riwayat penyewaan aktif, pesanan, dan selesai.</p>
+            <h2 className="text-base font-extrabold text-slate-900">Daftar Booking Bulan Ini</h2>
+            <p className="text-xs text-slate-500">Klik Detail untuk melihat informasi penyewa atau kirim WhatsApp.</p>
           </div>
 
           <div className="flex items-center gap-2">
@@ -660,7 +654,6 @@ export default function BookingCalendarPage() {
               <option value="Dipesan">Dipesan</option>
               <option value="Disewa">Disewa</option>
               <option value="Selesai">Selesai</option>
-              <option value="Servis">Servis</option>
             </select>
           </div>
         </div>
@@ -669,11 +662,11 @@ export default function BookingCalendarPage() {
           <table className="w-full text-left border-collapse text-xs divide-y divide-slate-200">
             <thead className="bg-slate-50 text-slate-600 font-bold uppercase h-11">
               <tr className="divide-x divide-slate-200">
-                <th className="px-4 py-3 text-center">Kode Booking</th>
-                <th className="px-4 py-3 text-center">Pelanggan</th>
-                <th className="px-4 py-3 text-center">Kendaraan</th>
-                <th className="px-4 py-3 text-center">Periode</th>
-                <th className="px-4 py-3 text-center">Status</th>
+                <th className="px-4 py-3">Plat Nomor</th>
+                <th className="px-4 py-3">Pelanggan</th>
+                <th className="px-4 py-3 text-center">Kategori</th>
+                <th className="px-4 py-3 text-center">Layanan</th>
+                <th className="px-4 py-3">Periode</th>
                 <th className="px-4 py-3 text-center">Aksi</th>
               </tr>
             </thead>
@@ -681,41 +674,43 @@ export default function BookingCalendarPage() {
               {tableBookings.length > 0 ? (
                 tableBookings.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50/80 transition-colors divide-x divide-slate-200">
-                    <td className="px-4 py-3.5 font-mono font-bold text-slate-900">{item.bookingCode}</td>
+                    <td className="px-4 py-3.5 font-mono font-extrabold text-slate-900">{item.shortNopol}</td>
                     <td className="px-4 py-3.5">
                       <div className="font-bold text-slate-900">{item.renterName}</div>
-                      <div className="text-[11px] font-mono text-slate-400 mt-0.5">{item.renterPhone}</div>
+                      <div className="text-[11px] font-mono text-slate-400 mt-0.5">{item.renterPhone || "-"}</div>
                     </td>
-                    <td className="px-4 py-3.5">
-                      <div className="font-semibold text-slate-900">{item.unitName}</div>
-                      <div className="text-[11px] font-mono text-slate-500 mt-0.5">{item.shortNopol}</div>
+                    <td className="px-4 py-3.5 text-center">
+                      <span
+                        className={`inline-flex px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                          item.customerCategory === "RTR"
+                            ? "bg-emerald-800 text-white border-emerald-950"
+                            : "bg-amber-300 text-slate-900 border-amber-400"
+                        }`}>
+                        {item.customerCategory === "RTR" ? "RTR" : "Karhun (CTN)"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 text-center font-bold">
+                      {item.serviceType === "LK" ? "Lepas Kunci" : item.serviceType}
                     </td>
                     <td className="px-4 py-3.5">
                       <PeriodCell start={item.startDateFull} end={item.endDateFull} duration={item.duration} />
                     </td>
                     <td className="px-4 py-3.5 text-center">
-                      <div className="flex justify-center">
-                        <span
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
-                            item.status === "Disewa"
-                              ? "bg-sky-50 text-sky-700 border-sky-200"
-                              : item.status === "Dipesan"
-                                ? "bg-amber-50 text-amber-700 border-amber-200"
-                                : item.status === "Servis"
-                                  ? "bg-rose-50 text-rose-700 border-rose-200"
-                                  : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          }`}>
-                          {item.status}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-center">
-                      <div className="flex justify-center">
+                      <div className="flex items-center justify-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => handleViewDetail(item)}
-                          className="w-24 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors cursor-pointer border border-slate-200/60">
+                          onClick={() => {
+                            setActiveBooking(item);
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">
                           Detail
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenWaModal(item)}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer">
+                          WA
                         </button>
                       </div>
                     </td>
@@ -724,7 +719,7 @@ export default function BookingCalendarPage() {
               ) : (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-slate-400 font-medium">
-                    Tidak ada reservasi yang sesuai filter.
+                    Tidak ada reservasi pada bulan ini.
                   </td>
                 </tr>
               )}
@@ -733,15 +728,97 @@ export default function BookingCalendarPage() {
         </div>
       </div>
 
+      {/* Modal WhatsApp Gateway (Template Pesan Editable + Nomor Resmi Admin) */}
+      {isWaModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="font-extrabold text-base text-slate-900">WhatsApp Gateway Caruhun Trans</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Edit template pesan sebelum mengirim ke nomor penyewa.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsWaModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center cursor-pointer">
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nomor Resmi Admin Karhun</label>
+                  <input
+                    type="text"
+                    value={officialWaNumber}
+                    onChange={(e) => {
+                      setOfficialWaNumber(e.target.value);
+                      if (typeof window !== "undefined") {
+                        localStorage.setItem("caruhun_official_wa", e.target.value);
+                      }
+                    }}
+                    className="w-full h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 font-mono font-bold text-slate-800 focus:outline-none focus:border-amber-600"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nomor Tujuan Penyewa</label>
+                  <input
+                    type="text"
+                    value={waTargetPhone}
+                    onChange={(e) => setWaTargetPhone(e.target.value)}
+                    placeholder="08xxxxxxxxxx"
+                    className="w-full h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 font-mono font-bold text-slate-800 focus:outline-none focus:border-amber-600"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Template Pesan (Dapat Diedit Manual)</label>
+                <textarea
+                  rows={9}
+                  value={waMessage}
+                  onChange={(e) => setWaMessage(e.target.value)}
+                  className="w-full p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 focus:bg-white focus:outline-none focus:border-amber-600"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(waMessage);
+                  setWaCopied(true);
+                  setTimeout(() => setWaCopied(false), 2000);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">
+                {waCopied ? "Tersalin!" : "Salin Teks"}
+              </button>
+              <a
+                href={`https://wa.me/${normalizeWaPhone(waTargetPhone)}?text=${encodeURIComponent(waMessage)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
+                <span className="material-symbols-outlined text-[16px]">send</span>
+                <span>Kirim via WhatsApp</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal Ubah Jadwal Booking */}
       {isEditModalOpen && editingBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-extrabold text-base text-slate-900">Ubah Jadwal Booking Sewa</h3>
                 <p className="text-xs text-slate-500 mt-0.5 font-medium">
-                  {editingBooking.bookingCode} • {editingBooking.unitName} ({editingBooking.shortNopol})
+                  {editingBooking.shortNopol} • {editingBooking.unitName}
                 </p>
               </div>
               <button
@@ -760,93 +837,78 @@ export default function BookingCalendarPage() {
                       ? "bg-emerald-50 border-emerald-200 text-emerald-700"
                       : "bg-rose-50 border-rose-200 text-rose-700"
                   }`}>
-                  <span className="material-symbols-outlined text-[16px]">
-                    {scheduleMsg.type === "success" ? "check_circle" : "error"}
-                  </span>
                   <span>{scheduleMsg.text}</span>
                 </div>
               )}
 
-              {/* Data Penyewa (Dapat Diedit) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Nama Penyewa / Pelanggan</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Nama Penyewa</label>
                   <input
                     type="text"
                     required
                     value={editRenterName}
                     onChange={(e) => setEditRenterName(e.target.value)}
-                    placeholder="Nama Lengkap Penyewa"
-                    className="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:border-amber-600 focus:ring-1 focus:ring-amber-500"
+                    className="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Kontak (Nomor HP / WA)</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Kontak (HP / WA)</label>
                   <input
                     type="tel"
                     required
                     value={editRenterPhone}
                     onChange={(e) => setEditRenterPhone(e.target.value)}
-                    placeholder="08123456789"
-                    className="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-amber-600 focus:ring-1 focus:ring-amber-500"
+                    className="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 text-xs font-mono font-bold text-slate-800"
                   />
                 </div>
               </div>
 
-              {/* Jadwal Mulai (Pick-up) */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Waktu Mulai Sewa (Pick-up)</label>
-                <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Tanggal Mulai</label>
                   <input
                     type="date"
                     required
                     value={editStartDate}
                     onChange={(e) => setEditStartDate(e.target.value)}
-                    className="h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-amber-600"
-                  />
-                  <input
-                    type="time"
-                    required
-                    value={editStartTime}
-                    onChange={(e) => setEditStartTime(e.target.value)}
-                    className="h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-amber-600"
+                    className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold"
                   />
                 </div>
-              </div>
-
-              {/* Jadwal Selesai (Drop-off) */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Waktu Selesai Sewa (Drop-off)</label>
-                <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Tanggal Selesai</label>
                   <input
                     type="date"
                     required
                     value={editEndDate}
                     onChange={(e) => setEditEndDate(e.target.value)}
-                    className="h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-amber-600"
-                  />
-                  <input
-                    type="time"
-                    required
-                    value={editEndTime}
-                    onChange={(e) => setEditEndTime(e.target.value)}
-                    className="h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-amber-600"
+                    className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold"
                   />
                 </div>
               </div>
 
-              {/* Status Booking */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Status Reservasi / Operasional</label>
-                <select
-                  value={editStatus}
-                  onChange={(e) => setEditStatus(e.target.value as UnitStatus)}
-                  className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:border-amber-600">
-                  <option value="Dipesan">Dipesan (Booking Terjadwal)</option>
-                  <option value="Disewa">Disewa (Unit Sedang di Tangan Penyewa)</option>
-                  <option value="Selesai">Selesai (Unit Sudah Kembali)</option>
-                  <option value="Servis">Servis (Perawatan Bengkel)</option>
-                </select>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Kategori Warna</label>
+                  <select
+                    value={editCategory}
+                    onChange={(e) => setEditCategory(e.target.value as "CTN" | "RTR")}
+                    className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold">
+                    <option value="CTN">User Langsung (Kuning)</option>
+                    <option value="RTR">Rent to Rent / RTR (Hijau Tua)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Status</label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as UnitStatus)}
+                    className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold">
+                    <option value="Dipesan">Dipesan</option>
+                    <option value="Disewa">Disewa</option>
+                    <option value="Selesai">Selesai</option>
+                  </select>
+                </div>
               </div>
 
               <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
@@ -859,15 +921,8 @@ export default function BookingCalendarPage() {
                 <button
                   type="submit"
                   disabled={isSavingSchedule}
-                  className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-sm cursor-pointer disabled:opacity-50 flex items-center gap-1.5">
-                  {isSavingSchedule ? (
-                    <>
-                      <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
-                      <span>Menyimpan...</span>
-                    </>
-                  ) : (
-                    <span>Simpan Perubahan Jadwal</span>
-                  )}
+                  className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-sm cursor-pointer disabled:opacity-50">
+                  {isSavingSchedule ? "Menyimpan..." : "Simpan Perubahan"}
                 </button>
               </div>
             </form>
@@ -880,46 +935,11 @@ export default function BookingCalendarPage() {
 
 function BookingsPageSkeleton() {
   return (
-    <div className="w-full font-body-md text-slate-800 antialiased bg-slate-50/50 min-h-screen p-6 lg:p-8 space-y-6 animate-pulse">
-      {/* Header Skeleton */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-2xs">
-        <div className="space-y-2">
-          <div className="h-3 bg-slate-100 rounded w-48"></div>
-          <div className="h-8 bg-slate-200 rounded-lg w-80"></div>
-          <div className="h-4 bg-slate-100 rounded w-96"></div>
-        </div>
-        <div className="flex gap-2">
-          <div className="h-10 w-36 bg-slate-100 rounded-xl"></div>
-          <div className="h-10 w-44 bg-slate-200 rounded-xl"></div>
-        </div>
-      </div>
-
-      {/* Main Grid Skeleton */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div className="xl:col-span-8 bg-white rounded-2xl border border-slate-200/80 p-6 space-y-5">
-          <div className="flex justify-between items-center">
-            <div className="h-8 w-60 bg-slate-100 rounded-xl"></div>
-            <div className="h-4 w-40 bg-slate-100 rounded"></div>
-          </div>
-          <div className="h-12 bg-slate-50 rounded-xl border border-slate-100"></div>
-          <div className="h-96 bg-slate-100 rounded-2xl"></div>
-        </div>
-        <div className="xl:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-6 space-y-5">
-          <div className="h-6 w-48 bg-slate-200 rounded"></div>
-          <div className="h-20 bg-slate-100 rounded-2xl"></div>
-          <div className="h-28 bg-slate-100 rounded-2xl"></div>
-          <div className="h-28 bg-slate-100 rounded-2xl"></div>
-        </div>
-      </div>
-
-      {/* Table Skeleton */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-6 space-y-4">
-        <div className="h-6 bg-slate-200 rounded w-48"></div>
-        <div className="space-y-3 pt-2">
-          {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-14 bg-slate-50 rounded-xl border border-slate-100"></div>
-          ))}
-        </div>
+    <div className="w-full min-h-screen p-6 lg:p-8 space-y-6 animate-pulse bg-slate-50/50">
+      <div className="h-24 bg-white rounded-2xl border border-slate-200" />
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <div className="xl:col-span-8 h-[480px] bg-white rounded-2xl border border-slate-200" />
+        <div className="xl:col-span-4 h-[480px] bg-white rounded-2xl border border-slate-200" />
       </div>
     </div>
   );
@@ -930,17 +950,16 @@ function PeriodCell({ start, end, duration }: { start: string; end: string; dura
   const [endDate, endTime = ""] = end.split(" • ");
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <div className="flex items-center gap-2">
-        <span className="w-12 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Mulai</span>
+        <span className="w-11 text-[10px] font-bold text-slate-400 uppercase">Mulai</span>
         <span className="font-bold text-slate-900">{startDate}</span>
         <span className="font-mono text-[11px] text-slate-500">{startTime.replace(" WIB", "")}</span>
       </div>
       <div className="flex items-center gap-2">
-        <span className="w-12 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Selesai</span>
+        <span className="w-11 text-[10px] font-bold text-slate-400 uppercase">Selesai</span>
         <span className="font-bold text-slate-900">{endDate}</span>
         <span className="font-mono text-[11px] text-slate-500">{endTime.replace(" WIB", "")}</span>
-        <span className="text-[10px] font-semibold text-slate-400">WIB</span>
         {duration && (
           <span className="ml-1 px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700 text-[10px] font-bold">
             {duration}

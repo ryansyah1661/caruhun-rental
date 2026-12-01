@@ -55,11 +55,16 @@ export default function DeparturePage() {
             <span>Dashboard</span> &rsaquo; <span>Operasional Lapangan</span> &rsaquo;{" "}
             <span className="text-slate-800 font-bold">Jadwal Keberangkatan</span>
           </div>
-          <h1 className="text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Monitoring Keberangkatan Unit
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight">
+              Keberangkatan Unit Hari Ini
+            </h1>
+            <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+              Filter Otomatis: Hari Ini
+            </span>
+          </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Pisahkan pantauan antara <strong>Sewa Lepas Kunci</strong>, <strong>Dengan Driver</strong>, dan <strong>Drop-off Bandara</strong> untuk SOP serah terima yang tepat.
+            Menampilkan khusus daftar unit yang dijadwalkan berangkat hari ini agar petugas lapangan langsung memproses SOP serah terima.
           </p>
         </div>
 
@@ -276,7 +281,7 @@ export default function DeparturePage() {
                           <Link
                             href={`/admin/departures/${cleanBookingId}`}
                             className="w-28 h-9 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center shadow-sm">
-                            Proses SOP
+                            Proses
                           </Link>
                         </div>
                       </td>

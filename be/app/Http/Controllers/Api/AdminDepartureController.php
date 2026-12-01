@@ -18,30 +18,22 @@ class AdminDepartureController extends Controller
     {
         $today = Carbon::today();
 
-        // 1. Ambil data bookings yang relevan untuk keberangkatan armada
+        // 1. Ambil jadwal keberangkatan HARI INI saja agar petugas lapangan langsung fokus
         $departures = Booking::with(['vehicle', 'customer', 'handovers'])
-            ->orderBy('start_at', 'desc')
+            ->where('status', '!=', 'cancelled')
+            ->whereDate('start_at', $today)
+            ->orderBy('start_at', 'asc')
             ->get()
             ->map(function ($b) use ($today) {
                 $start = Carbon::parse($b->start_at);
-                $isToday = $start->isToday();
-                $isYesterday = $start->isYesterday();
-
-                // Format keterangan waktu
-                if ($isToday) {
-                    $departureTime = 'Hari Ini, ' . $start->format('H:i') . ' WIB';
-                } elseif ($isYesterday) {
-                    $departureTime = 'Kemarin, ' . $start->format('H:i') . ' WIB';
-                } else {
-                    $departureTime = $start->translatedFormat('d M Y, H:i') . ' WIB';
-                }
+                $departureTime = 'Hari Ini, ' . $start->format('H:i') . ' WIB';
 
                 $destination = $b->notes ?: 'Dalam Kota / Rute Sewa Standar';
-                $destLower = strtolower($destination);
-                if (str_contains($destLower, 'bandara') || str_contains($destLower, 'drop') || str_contains($destLower, 'airport')) {
+                $serviceRaw = $b->service_type ?: ($b->with_driver ? 'Driver' : 'LK');
+                if ($serviceRaw === 'Bandara') {
                     $serviceType = 'Drop-off Bandara';
                     $driverName = 'Driver: Antar Jemput Bandara';
-                } elseif ($b->with_driver) {
+                } elseif ($serviceRaw === 'Driver') {
                     $serviceType = 'Dengan Driver';
                     $driverName = 'Driver Ditugaskan';
                 } else {
@@ -49,7 +41,6 @@ class AdminDepartureController extends Controller
                     $driverName = 'Lepas Kunci (Self-Drive)';
                 }
 
-                // Map status operasional keberangkatan
                 if ($b->status === 'completed') {
                     $status = 'Selesai';
                 } elseif ($b->status === 'ongoing') {
@@ -73,15 +64,16 @@ class AdminDepartureController extends Controller
                     'serviceType' => $serviceType,
                     'status' => $status,
                 ];
-            });
+            })
+            ->values();
 
-        // 2. Metrik kartu statistik
+        // 2. Metrik kartu statistik hari ini
         $readyCount = Booking::whereIn('status', ['confirmed', 'pending'])
             ->whereDate('start_at', $today)
             ->count();
 
-        $ongoingCount = Booking::where('status', 'ongoing')->count();
-        $completedCount = Booking::where('status', 'completed')->count();
+        $ongoingCount = Booking::where('status', 'ongoing')->whereDate('start_at', $today)->count();
+        $completedCount = Booking::where('status', 'completed')->whereDate('start_at', $today)->count();
 
         return response()->json([
             'departures' => $departures,
@@ -162,6 +154,9 @@ class AdminDepartureController extends Controller
             'withDriver' => (bool) $booking->with_driver,
             'destination' => $destination,
             'notes' => $booking->notes,
+            'price' => (int) ($booking->price ?? 0),
+            'paidAmount' => (int) ($booking->paid_amount ?? 0),
+            'paymentStatus' => ($booking->payment_status === 'paid' || ($booking->price > 0 && ($booking->paid_amount ?? 0) >= $booking->price)) ? 'paid' : 'unpaid',
             'customer' => [
                 'id' => $booking->customer ? (string) $booking->customer->id : null,
                 'name' => $booking->customer ? $booking->customer->name : 'Pelanggan',
@@ -263,7 +258,16 @@ class AdminDepartureController extends Controller
             return null;
         };
 
-        // Simpan dokumen SOP yang diunggah
+        // Simpan dokumen & media SOP 5 langkah yang diunggah
+        $fuelPhotoPath = $saveFile($request->file('fuel_photo') ?: $request->input('fuel_photo'), 'handovers');
+        $handoverPhotoPath = $saveFile($request->file('handover_photo') ?: $request->input('handover_photo'), 'handovers');
+        $bodyVideoPath = null;
+        if ($request->hasFile('body_video')) {
+            $bodyVideoPath = $request->file('body_video')->store('handovers/videos', 'public');
+        } elseif ($request->filled('body_video_name')) {
+            $bodyVideoPath = $request->input('body_video_name');
+        }
+
         $ktpPath = $saveFile($request->input('ktp_photo') ?: $request->file('ktp_photo'), 'documents');
         $simPath = $saveFile($request->input('sim_photo') ?: $request->file('sim_photo'), 'documents');
         $kkPath = $saveFile($request->input('kk_photo') ?: $request->file('kk_photo'), 'documents');
@@ -271,9 +275,41 @@ class AdminDepartureController extends Controller
         $idCardPath = $saveFile($request->input('id_card_photo') ?: $request->file('id_card_photo'), 'documents');
         $guaranteePath = $saveFile($request->input('guarantee_photo') ?: $request->file('guarantee_photo'), 'documents');
 
-        // Susun data terstruktur SOP Persyaratan & Jaminan Lepas Kunci
+        $checklistData = $request->input('checklist');
+        if (is_string($checklistData)) {
+            $decodedChecklist = json_decode($checklistData, true);
+            if (json_last_error() === JSON_ERROR_NONE) {
+                $checklistData = $decodedChecklist;
+            }
+        }
+
+        // Hitung pembayaran awal di langkah 5
+        $totalPrice = (int) ($booking->price ?? 0);
+        $paymentChoice = $request->input('payment_status', $booking->payment_status ?? 'paid');
+        $paidAmountInput = $request->has('paid_amount') ? (int) $request->input('paid_amount') : (int) ($booking->paid_amount ?? 0);
+        if ($paymentChoice === 'paid') {
+            $finalPaidAmount = max($totalPrice, $paidAmountInput);
+            $finalPaymentStatus = 'paid';
+        } else {
+            $finalPaidAmount = max(0, $paidAmountInput);
+            $finalPaymentStatus = ($totalPrice > 0 && $finalPaidAmount >= $totalPrice) ? 'paid' : 'unpaid';
+        }
+
+        // Susun data terstruktur SOP 5 Langkah Keberangkatan
         $sopPayload = [
             'notes' => $request->input('condition_notes'),
+            'fuel_photo' => $fuelPhotoPath,
+            'fuel_range_km' => $request->input('fuel_range_km'),
+            'body_video' => $bodyVideoPath,
+            'body_video_duration' => $request->input('body_video_duration'),
+            'checklist' => $checklistData,
+            'handover_photo' => $handoverPhotoPath,
+            'payment' => [
+                'status' => $finalPaymentStatus,
+                'total_price' => $totalPrice,
+                'paid_amount' => $finalPaidAmount,
+                'remaining_amount' => max(0, $totalPrice - $finalPaidAmount),
+            ],
             'documents' => [
                 'ktp_number' => $request->input('ktp_number'),
                 'ktp_photo' => $ktpPath,
@@ -327,9 +363,11 @@ class AdminDepartureController extends Controller
             }
         }
 
-        // 3. Update status Booking menjadi 'ongoing'
+        // 3. Update status Booking menjadi 'ongoing' serta status pembayaran awal
         $booking->update([
             'status' => 'ongoing',
+            'paid_amount' => $finalPaidAmount,
+            'payment_status' => $finalPaymentStatus,
         ]);
 
         // 4. Update status Kendaraan menjadi 'rented'

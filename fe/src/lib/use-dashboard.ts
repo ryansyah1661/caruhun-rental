@@ -28,7 +28,6 @@ export interface DashboardVehicle {
 
 export interface DashboardDeparture {
   id: string;
-  code: string;
   time: string;
   unitName: string;
   nopol: string;
@@ -39,7 +38,6 @@ export interface DashboardDeparture {
 
 export interface DashboardArrival {
   id: string;
-  code: string;
   time: string;
   unitName: string;
   nopol: string;
@@ -50,7 +48,6 @@ export interface DashboardArrival {
 
 export interface DashboardOverdueAlert {
   id: string;
-  code: string;
   unitName: string;
   nopol: string;
   renterName: string;
@@ -58,39 +55,50 @@ export interface DashboardOverdueAlert {
   hoursLate: number;
 }
 
-export interface DashboardActiveRental {
+export interface DashboardRentalHistoryItem {
   id: string;
+  date: string;
+  endDate: string;
+  rawDate: string;
   unitName: string;
   nopol: string;
   renterName: string;
   renterPhone: string;
-  departureTime: string;
-  returnTime: string;
-  totalFee: string;
-  paymentStatus: "Sewa Lunas" | "Sewa Belum Bayar";
-  remainingFee: string;
-  extraNote?: string | null;
-  adminName: string;
-  isOverdue?: boolean;
+  customerCategory: "RTR" | "CTN" | string;
+  serviceType: "LK" | "Driver" | "Bandara" | string;
+  totalAmount: number;
+  paidAmount: number;
+  remainingAmount: number;
+  paymentStatus: "Lunas" | "Belum Lunas";
+  bookingStatus: string;
 }
 
 export interface DashboardData {
+  selectedDate: string;
+  selectedMonth: number;
+  selectedYear: number;
   kpi: DashboardKPI;
   vehicles: DashboardVehicle[];
   departures: DashboardDeparture[];
   arrivals: DashboardArrival[];
   overdueAlerts: DashboardOverdueAlert[];
-  activeRentals?: DashboardActiveRental[];
+  rentalHistory: DashboardRentalHistoryItem[];
 }
 
-export function useDashboard() {
+export function useDashboard(date?: string, month?: number, year?: number) {
   return useQuery<DashboardData>({
-    queryKey: ["admin", "dashboard"],
+    queryKey: ["admin", "dashboard", date, month, year],
     queryFn: async () => {
-      const response = await api.get<DashboardData>("/admin/dashboard");
+      const response = await api.get<DashboardData>("/admin/dashboard", {
+        params: {
+          ...(date ? { date } : {}),
+          ...(month ? { month } : {}),
+          ...(year ? { year } : {}),
+        },
+      });
       return response.data;
     },
-    // Refresh otomatis setiap 30 detik untuk real-time update
     refetchInterval: 30000,
+    refetchOnWindowFocus: false,
   });
 }

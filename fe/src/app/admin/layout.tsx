@@ -3,21 +3,34 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMe } from "@/lib/use-me";
+import { TOKEN_KEY } from "@/lib/api";
 import AdminSidebar from "@/components/admin/sidebar";
 import AdminHeader from "@/components/admin/header";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const [hasToken, setHasToken] = useState<boolean | null>(null);
   const { data: me, isLoading } = useMe();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   useEffect(() => {
-    if (!isLoading && !me) {
+    const token = typeof window !== "undefined" ? localStorage.getItem(TOKEN_KEY) : null;
+    if (!token) {
+      setHasToken(false);
+      router.replace("/login");
+    } else {
+      setHasToken(true);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    if (hasToken && !isLoading && !me) {
       router.replace("/login");
     }
-  }, [isLoading, me, router]);
+  }, [hasToken, isLoading, me, router]);
 
-  if (!isLoading && !me) {
+  // Jangan tampilkan sidebar atau skeleton dashboard sebelum autentikasi terverifikasi
+  if (hasToken !== true || isLoading || !me) {
     return null;
   }
 
@@ -29,7 +42,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="lg:pl-64 flex flex-col min-h-screen w-full">
         <AdminHeader onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)} />
 
-        <main className="w-full flex-1">{isLoading ? <AdminContentSkeleton /> : children}</main>
+        <main className="w-full flex-1">{children}</main>
       </div>
     </div>
   );

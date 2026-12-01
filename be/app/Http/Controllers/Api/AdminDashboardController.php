@@ -5,31 +5,62 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Vehicle;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Carbon\Carbon;
 
 class AdminDashboardController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $today = Carbon::today();
+        $dateParam = $request->query('date');
+        $targetDate = $dateParam ? Carbon::parse($dateParam)->startOfDay() : Carbon::today();
+        $startOfDay = $targetDate->copy()->startOfDay();
+        $endOfDay = $targetDate->copy()->endOfDay();
 
-        // 1. KPI Counts
-        $totalVehicles = Vehicle::count();
-        $availableCount = Vehicle::where('status', 'available')->count();
-        $bookedCount = Vehicle::where('status', 'booked')->count();
-        $rentedCount = Vehicle::where('status', 'rented')->count();
-        $maintenanceCount = Vehicle::where('status', 'maintenance')->count();
+        $month = (int) ($request->query('month') ?: Carbon::now()->month);
+        $year = (int) ($request->query('year') ?: Carbon::now()->year);
 
-        // 2. Daftar Armada (Fleet Monitoring)
-        $vehicles = Vehicle::latest()->get()->map(function ($v) {
-            $statusMap = [
-                'available' => 'Tersedia',
-                'booked' => 'Dipesan',
-                'rented' => 'Disewa',
-                'maintenance' => 'Servis',
-            ];
+        // Ambil semua booking aktif yang beririsan dengan tanggal yang dipilih (Fokus Harian)
+        $dailyBookings = Booking::where('status', '!=', 'cancelled')
+            ->where('start_at', '<=', $endOfDay)
+            ->where('end_at', '>=', $startOfDay)
+            ->get()
+            ->groupBy('vehicle_id');
+
+        $allVehicles = Vehicle::latest()->get();
+
+        $availableCount = 0;
+        $bookedCount = 0;
+        $rentedCount = 0;
+        $maintenanceCount = 0;
+
+        // 1 & 2. Hitung Status Armada Harian & Daftar Armada
+        $vehicles = $allVehicles->map(function ($v) use (
+            $dailyBookings,
+            $targetDate,
+            &$availableCount,
+            &$bookedCount,
+            &$rentedCount,
+            &$maintenanceCount
+        ) {
+            $bookingsForUnit = $dailyBookings->get($v->id, collect());
+
+            if ($v->status === 'maintenance') {
+                $dailyStatus = 'Servis';
+                $maintenanceCount++;
+            } elseif ($bookingsForUnit->contains(fn ($b) => in_array($b->status, ['ongoing', 'rented'], true))
+                || ($targetDate->isToday() && $v->status === 'rented')) {
+                $dailyStatus = 'Disewa';
+                $rentedCount++;
+            } elseif ($bookingsForUnit->contains(fn ($b) => in_array($b->status, ['confirmed', 'pending', 'booked'], true))
+                || ($targetDate->isToday() && $v->status === 'booked')) {
+                $dailyStatus = 'Dipesan';
+                $bookedCount++;
+            } else {
+                $dailyStatus = 'Tersedia';
+                $availableCount++;
+            }
 
             return [
                 'id' => (string) $v->id,
@@ -38,43 +69,44 @@ class AdminDashboardController extends Controller
                 'transmission' => ucfirst($v->transmission ?? 'Matic'),
                 'year' => (int) ($v->year ?? Carbon::now()->year),
                 'category' => $v->category ?? ($v->seats ? "{$v->seats}-Seater" : 'MPV'),
-                'status' => $statusMap[$v->status] ?? 'Tersedia',
+                'status' => $dailyStatus,
                 'odometer' => $v->odometer ?? '0 km',
                 'fuel' => $v->fuel ?? 'BBM 80%',
                 'fuelPercentage' => (int) ($v->fuel_percentage ?? 80),
                 'actionText' => 'Kelola Unit',
-                'actionHref' => "/admin/kendaraan/{$v->id}",
+                'actionHref' => "/admin/vehicles",
             ];
-        });
+        })->values();
 
-        // 3. Jadwal Keberangkatan Hari Ini (Departures: start_at hari ini)
+        // 3. Jadwal Keberangkatan pada tanggal terpilih
         $departures = Booking::with(['vehicle', 'customer'])
-            ->whereDate('start_at', $today)
+            ->where('status', '!=', 'cancelled')
+            ->whereDate('start_at', $targetDate)
             ->orderBy('start_at', 'asc')
             ->get()
             ->map(function ($b) {
+                $service = $b->service_type ?: ($b->with_driver ? 'Driver' : 'LK');
                 return [
                     'id' => (string) $b->id,
-                    'code' => $b->code,
                     'time' => Carbon::parse($b->start_at)->format('H:i'),
                     'unitName' => $b->vehicle ? $b->vehicle->full_name : 'Unit Tidak Ditemukan',
                     'nopol' => $b->vehicle ? $b->vehicle->plate_number : '-',
                     'renterName' => $b->customer ? $b->customer->name : 'Pelanggan',
-                    'type' => $b->with_driver ? 'Paket Driver' : 'Lepas Kunci',
+                    'type' => $service === 'LK' ? 'Lepas Kunci' : $service,
                     'status' => $b->status,
                 ];
             });
 
-        // 4. Jadwal Kedatangan/Pengembalian Hari Ini (Arrivals: end_at hari ini)
+        // 4. Jadwal Kedatangan/Pengembalian pada tanggal terpilih
         $arrivals = Booking::with(['vehicle', 'customer'])
-            ->whereDate('end_at', $today)
+            ->where('status', '!=', 'cancelled')
+            ->whereDate('end_at', $targetDate)
             ->orderBy('end_at', 'asc')
             ->get()
             ->map(function ($b) {
-                $isOverdue = Carbon::now()->gt(Carbon::parse($b->end_at)) && in_array($b->status, ['ongoing', 'confirmed']);
+                $isOverdue = Carbon::now()->gt(Carbon::parse($b->end_at)) && in_array($b->status, ['ongoing', 'confirmed'], true);
                 return [
                     'id' => (string) $b->id,
-                    'code' => $b->code,
                     'time' => Carbon::parse($b->end_at)->format('H:i'),
                     'unitName' => $b->vehicle ? $b->vehicle->full_name : 'Unit Tidak Ditemukan',
                     'nopol' => $b->vehicle ? $b->vehicle->plate_number : '-',
@@ -93,7 +125,6 @@ class AdminDashboardController extends Controller
                 $diffHours = Carbon::parse($b->end_at)->diffInHours(Carbon::now());
                 return [
                     'id' => (string) $b->id,
-                    'code' => $b->code,
                     'unitName' => $b->vehicle ? $b->vehicle->full_name : 'Unit',
                     'nopol' => $b->vehicle ? $b->vehicle->plate_number : '-',
                     'renterName' => $b->customer ? $b->customer->name : 'Penyewa',
@@ -102,36 +133,53 @@ class AdminDashboardController extends Controller
                 ];
             });
 
-        // 6. Rental Sedang Berjalan (Active / Ongoing Rentals)
-        $activeRentals = Booking::with(['vehicle', 'customer'])
-            ->whereIn('status', ['ongoing', 'confirmed'])
-            ->latest()
-            ->take(4)
+        // 6. Tabel Riwayat Sewa (Default 1 bulan berjalan, urut tanggal terbaru di atas)
+        $rentalHistory = Booking::with(['vehicle', 'customer', 'payments'])
+            ->whereYear('start_at', $year)
+            ->whereMonth('start_at', $month)
+            ->orderBy('start_at', 'desc')
             ->get()
             ->map(function ($b) {
-                $isOverdue = Carbon::now()->gt(Carbon::parse($b->end_at));
-                $priceFormatted = 'Rp' . number_format($b->price ?? 0, 0, ',', '.');
+                $start = Carbon::parse($b->start_at);
+                $end = Carbon::parse($b->end_at);
+
+                $totalAmount = (int) ($b->price ?? 0);
+                $paymentsSum = (int) $b->payments->sum('amount');
+                $paidAmount = max((int) ($b->paid_amount ?? 0), $paymentsSum);
+                $remainingAmount = max(0, $totalAmount - $paidAmount);
+
+                $isPaid = $b->payment_status === 'paid'
+                    || ($totalAmount > 0 && $remainingAmount === 0);
+
+                $serviceType = $b->service_type ?: ($b->with_driver ? 'Driver' : 'LK');
+                $customerCategory = strtoupper((string) ($b->customer_category ?: 'CTN'));
 
                 return [
                     'id' => (string) $b->id,
-                    'unitName' => $b->vehicle ? $b->vehicle->full_name : 'Kendaraan',
+                    'date' => $start->translatedFormat('d M Y'),
+                    'endDate' => $end->translatedFormat('d M Y'),
+                    'rawDate' => $start->format('Y-m-d'),
+                    'unitName' => $b->vehicle ? $b->vehicle->full_name : 'Unit Kendaraan',
                     'nopol' => $b->vehicle ? $b->vehicle->plate_number : '-',
                     'renterName' => $b->customer ? $b->customer->name : 'Pelanggan',
-                    'renterPhone' => $b->customer ? ($b->customer->phone ?? '-') : '-',
-                    'departureTime' => Carbon::parse($b->start_at)->translatedFormat('d M, H:i'),
-                    'returnTime' => Carbon::parse($b->end_at)->translatedFormat('d M, H:i'),
-                    'totalFee' => $priceFormatted,
-                    'paymentStatus' => 'Sewa Lunas',
-                    'remainingFee' => 'Rp0',
-                    'extraNote' => null,
-                    'adminName' => 'Admin Operasional',
-                    'isOverdue' => $isOverdue,
+                    'renterPhone' => $b->customer ? ($b->customer->phone ?? '') : '',
+                    'customerCategory' => $customerCategory, // RTR | CTN
+                    'serviceType' => $serviceType,           // LK | Driver | Bandara
+                    'totalAmount' => $totalAmount,
+                    'paidAmount' => $paidAmount,
+                    'remainingAmount' => $isPaid ? 0 : $remainingAmount,
+                    'paymentStatus' => $isPaid ? 'Lunas' : 'Belum Lunas',
+                    'bookingStatus' => $b->status,
                 ];
-            });
+            })
+            ->values();
 
         return response()->json([
+            'selectedDate' => $targetDate->format('Y-m-d'),
+            'selectedMonth' => $month,
+            'selectedYear' => $year,
             'kpi' => [
-                'total' => $totalVehicles,
+                'total' => $allVehicles->count(),
                 'available' => $availableCount,
                 'booked' => $bookedCount,
                 'rented' => $rentedCount,
@@ -141,7 +189,7 @@ class AdminDashboardController extends Controller
             'departures' => $departures,
             'arrivals' => $arrivals,
             'overdueAlerts' => $overdueAlerts,
-            'activeRentals' => $activeRentals,
+            'rentalHistory' => $rentalHistory,
         ]);
     }
 }

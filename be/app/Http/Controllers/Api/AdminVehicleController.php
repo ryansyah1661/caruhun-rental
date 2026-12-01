@@ -23,6 +23,20 @@ class AdminVehicleController extends Controller
         ];
 
         $vehicles = Vehicle::latest()->get()->map(function ($v) use ($statusMap) {
+            $currentKm = (int) ($v->current_km ?? 0);
+            $nextServiceKm = $v->next_service_km !== null ? (int) $v->next_service_km : null;
+            $kmToService = $nextServiceKm !== null ? ($nextServiceKm - $currentKm) : null;
+            $serviceWarning = null;
+            if ($kmToService !== null) {
+                if ($kmToService <= 100) {
+                    $serviceWarning = 'urgent';
+                } elseif ($kmToService <= 500) {
+                    $serviceWarning = 'soon';
+                } else {
+                    $serviceWarning = 'ok';
+                }
+            }
+
             return [
                 'id' => (string) $v->id,
                 'name' => $v->full_name,
@@ -35,7 +49,11 @@ class AdminVehicleController extends Controller
                 'status' => $statusMap[$v->status] ?? 'Tersedia',
                 'rawStatus' => $v->status,
                 'daily_price' => (int) ($v->daily_price ?? 0),
-                'odometer' => $v->odometer ?? '0 km',
+                'odometer' => $v->odometer ?? (number_format($currentKm, 0, ',', '.') . ' km'),
+                'current_km' => $currentKm,
+                'next_service_km' => $nextServiceKm,
+                'km_to_service' => $kmToService,
+                'service_warning' => $serviceWarning,
                 'notes' => $v->notes,
                 // GPS Data
                 'gps_device_id' => $v->gps_device_id,
@@ -58,6 +76,7 @@ class AdminVehicleController extends Controller
             'rented' => $vehicles->where('status', 'Disewa')->count(),
             'maintenance' => $vehicles->where('status', 'Servis')->count(),
             'washing' => $vehicles->where('status', 'Cuci')->count(),
+            'service_alerts' => $vehicles->whereIn('service_warning', ['urgent', 'soon'])->count(),
         ];
 
         return response()->json([
@@ -135,6 +154,8 @@ class AdminVehicleController extends Controller
             'model' => 'nullable|string|max:100',
             'status' => 'nullable|string',
             'daily_price' => 'nullable|numeric',
+            'current_km' => 'nullable|integer|min:0',
+            'next_service_km' => 'nullable|integer|min:0',
             'notes' => 'nullable|string',
             'gps_device_id' => 'nullable|string|max:100',
             'gps_provider' => 'nullable|string|max:100',
@@ -172,6 +193,15 @@ class AdminVehicleController extends Controller
 
         if (isset($data['daily_price'])) {
             $vehicle->daily_price = (int) $data['daily_price'];
+        }
+
+        if (array_key_exists('current_km', $data) && $data['current_km'] !== null) {
+            $vehicle->current_km = (int) $data['current_km'];
+            $vehicle->odometer = number_format((int) $data['current_km'], 0, ',', '.') . ' km';
+        }
+
+        if (array_key_exists('next_service_km', $data)) {
+            $vehicle->next_service_km = $data['next_service_km'] !== null ? (int) $data['next_service_km'] : null;
         }
 
         if (array_key_exists('notes', $data)) {

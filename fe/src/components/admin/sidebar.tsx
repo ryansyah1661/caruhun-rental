@@ -18,6 +18,7 @@ export const ADMIN_MENU: MenuItem[] = [
   { href: "/admin/departures", label: "Keberangkatan", icon: "departure_board", roles: ALL, section: "OPERASIONAL" },
   { href: "/admin/arrivals", label: "Kedatangan", icon: "assignment_turned_in", roles: ALL, section: "OPERASIONAL" },
   { href: "/admin/rentals", label: "Riwayat Sewa", icon: "history", roles: OFFICE, section: "OPERASIONAL" },
+  { href: "/admin/invoices", label: "Invoice & Nota", icon: "receipt_long", roles: OFFICE, section: "OPERASIONAL" },
 
   // Grup 2: Armada & Lapangan
   { href: "/admin/vehicles", label: "Kendaraan", icon: "directions_car", roles: OFFICE, section: "ARMADA & LAPANGAN" },
