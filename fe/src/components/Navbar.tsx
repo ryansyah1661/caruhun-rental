@@ -51,7 +51,14 @@ const navLinks: NavLink[] = [
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [currentLang, setCurrentLang] = useState<"ID" | "EN">("ID");
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isLangOpen, setIsLangOpen] = useState(false);
   const pathname = usePathname();
+
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+    setIsLangOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -125,24 +132,36 @@ export default function Navbar() {
               </div>
             </div>
 
-            {/* Group Kanan (Pemilih Bahasa) */}
+            {/* Group Kanan (Pemilih Bahasa + Tombol Menu HP) */}
             <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
               <div className="relative group whitespace-nowrap">
                 <button
                   type="button"
+                  onClick={() => setIsLangOpen((prev) => !prev)}
                   className="flex items-center gap-1.5 font-body-sm text-xs font-extrabold text-slate-700 hover:text-amber-600 transition-colors cursor-pointer py-1.5 px-2.5 rounded-full hover:bg-slate-100/80">
                   {currentLang === "ID" ? <IndonesiaFlag /> : <UKFlag />}
                   <span className="hidden sm:inline text-slate-700">{currentLang}</span>
-                  <span className="material-symbols-outlined text-[15px] transition-transform duration-300 group-hover:rotate-180 shrink-0">
+                  <span
+                    className={`material-symbols-outlined text-[15px] transition-transform duration-300 shrink-0 ${
+                      isLangOpen ? "rotate-180" : "group-hover:rotate-180"
+                    }`}>
                     expand_more
                   </span>
                 </button>
 
-                <div className="absolute right-0 top-full pt-2 w-32 z-50 opacity-0 invisible translate-y-2 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-300 ease-out">
+                <div
+                  className={`absolute right-0 top-full pt-2 w-32 z-50 transition-all duration-300 ease-out ${
+                    isLangOpen
+                      ? "opacity-100 visible translate-y-0"
+                      : "opacity-0 invisible translate-y-2 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0"
+                  }`}>
                   <div className="flex flex-col p-1.5 bg-white border border-slate-200 rounded-2xl shadow-md gap-1">
                     <button
                       type="button"
-                      onClick={() => setCurrentLang("ID")}
+                      onClick={() => {
+                        setCurrentLang("ID");
+                        setIsLangOpen(false);
+                      }}
                       className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                         currentLang === "ID"
                           ? "bg-amber-50 text-amber-700"
@@ -153,7 +172,10 @@ export default function Navbar() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setCurrentLang("EN")}
+                      onClick={() => {
+                        setCurrentLang("EN");
+                        setIsLangOpen(false);
+                      }}
                       className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                         currentLang === "EN"
                           ? "bg-amber-50 text-amber-700"
@@ -165,9 +187,42 @@ export default function Navbar() {
                   </div>
                 </div>
               </div>
+
+              {/* Tombol Hamburger Menu untuk HP / Tablet */}
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+                aria-label="Buka menu navigasi"
+                className="lg:hidden w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center transition-colors cursor-pointer">
+                <span className="material-symbols-outlined text-[20px]">
+                  {isMobileMenuOpen ? "close" : "menu"}
+                </span>
+              </button>
             </div>
           </div>
         </nav>
+
+        {/* Dropdown Menu Navigasi HP / Tablet */}
+        {isMobileMenuOpen && (
+          <div className="lg:hidden pointer-events-auto w-[92%] max-w-md mt-2 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-xl p-3 flex flex-col gap-1">
+            {navLinks.map((link) => {
+              const isActive = isLinkActive(link.href);
+              return (
+                <Link
+                  key={link.label}
+                  href={link.href}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-colors ${
+                    isActive
+                      ? "bg-amber-50 text-amber-700"
+                      : "text-slate-800 hover:bg-slate-50"
+                  }`}>
+                  {link.label}
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </header>
 
       {/* ================= FLOATING WHATSAPP BUTTON (POJOK KANAN BAWAH) ================= */}
