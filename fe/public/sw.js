@@ -1,6 +1,7 @@
 const CACHE_NAME = "caruhun-pwa-v2";
 const PRECACHE_URLS = [
   "/admin",
+  "/login",
   "/admin/bookings",
   "/admin/bookings/create",
   "/admin/departures",
