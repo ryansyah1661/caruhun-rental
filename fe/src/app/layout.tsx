@@ -16,6 +16,12 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Caruhun Rental Armada",
   description: "Sistem Manajemen & Operasional Rental Armada",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Caruhun Trans",
+  },
   icons: {
     icon: "/images/logo.png",
     shortcut: "/images/logo.png",

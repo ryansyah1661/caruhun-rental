@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { enqueueOfflineRequest, isNetworkOfflineError } from "@/lib/offline-db";
 
 interface DepartureDetail {
   id: string;
@@ -204,7 +205,31 @@ export default function DepartureProcessPage() {
         router.push("/admin/departures");
       }, 1400);
     } catch (err: any) {
-      setSubmitError(err?.response?.data?.message || "Gagal memproses keberangkatan unit.");
+      if (isNetworkOfflineError(err)) {
+        await enqueueOfflineRequest({
+          type: "departure",
+          title: `Keberangkatan ${booking.vehicle.plateNumber}`,
+          endpoint: `/admin/departures/${booking.id}/checkout`,
+          method: "POST",
+          isMultipart: true,
+          payload: {
+            fuel_photo: fuelPhoto || "",
+            fuel_range_km: fuelRangeKm,
+            body_video: videoFile || null,
+            body_video_name: videoFile?.name || "",
+            body_video_duration: videoDurationSec !== null ? String(videoDurationSec) : "",
+            checklist: JSON.stringify(checklist),
+            handover_photo: handoverPhoto || "",
+            condition_notes: conditionNotes,
+            payment_status: paymentChoice,
+            paid_amount: String(paymentChoice === "paid" ? totalPrice : paidAmountInput),
+          },
+        });
+        setSubmitSuccess("Mode Offline: Data keberangkatan disimpan di HP dan otomatis terkirim saat sinyal kembali!");
+        setTimeout(() => router.push("/admin/departures"), 1800);
+      } else {
+        setSubmitError(err?.response?.data?.message || "Gagal memproses keberangkatan unit.");
+      }
     } finally {
       setIsSubmitting(false);
     }

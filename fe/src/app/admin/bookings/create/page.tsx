@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { enqueueOfflineRequest, isNetworkOfflineError } from "@/lib/offline-db";
 import { useBookingFormOptions, BookingVehicleOption } from "@/lib/use-bookings";
 
 type ServiceType = "LK" | "Driver" | "Bandara";
@@ -187,29 +188,31 @@ export default function CreateBookingPage() {
     }
 
     setIsSubmitting(true);
+    const payload = {
+      vehicle_id: selectedVehicleId,
+      service_type: serviceType,
+      customer_category: customerCategory,
+      package_type: packageType,
+      airport_route: serviceType === "Bandara" ? airportRoute : null,
+      start_at: `${startDate} ${startTime}:00`,
+      end_at: `${endDate} ${endTime}:00`,
+      price: finalPrice,
+      paid_amount: paidAmount,
+      notes,
+      ...(customerMode === "existing"
+        ? { customer_id: selectedCustomerId }
+        : {
+            customer_name: customerName,
+            customer_phone: customerPhone,
+            customer_id_number: customerIdNumber,
+            customer_license_number: customerLicenseNumber,
+            customer_kk_number: customerKkNumber,
+            customer_address: customerAddress,
+          }),
+    };
+
     try {
-      await api.post("/admin/bookings", {
-        vehicle_id: selectedVehicleId,
-        service_type: serviceType,
-        customer_category: customerCategory,
-        package_type: packageType,
-        airport_route: serviceType === "Bandara" ? airportRoute : null,
-        start_at: `${startDate} ${startTime}:00`,
-        end_at: `${endDate} ${endTime}:00`,
-        price: finalPrice,
-        paid_amount: paidAmount,
-        notes,
-        ...(customerMode === "existing"
-          ? { customer_id: selectedCustomerId }
-          : {
-              customer_name: customerName,
-              customer_phone: customerPhone,
-              customer_id_number: customerIdNumber,
-              customer_license_number: customerLicenseNumber,
-              customer_kk_number: customerKkNumber,
-              customer_address: customerAddress,
-            }),
-      });
+      await api.post("/admin/bookings", payload);
 
       qc.invalidateQueries({ queryKey: ["admin", "bookings"] });
       qc.invalidateQueries({ queryKey: ["admin", "dashboard"] });
@@ -240,7 +243,23 @@ export default function CreateBookingPage() {
         message: waTemplate,
       });
     } catch (err: any) {
-      setErrorMsg(err?.response?.data?.message || "Gagal menyimpan booking baru.");
+      if (isNetworkOfflineError(err)) {
+        await enqueueOfflineRequest({
+          type: "booking",
+          title: `Booking ${selectedVehicle?.plate_number || "Unit"}`,
+          endpoint: "/admin/bookings",
+          method: "POST",
+          payload,
+        });
+        const targetPhone = customerMode === "existing" ? selectedCustomerObj?.phone || "" : customerPhone;
+        setCreatedSummary({
+          phone: targetPhone,
+          message:
+            "[Mode Offline] Data booking telah disimpan di HP Anda dan akan otomatis terkirim ke server saat sinyal kembali.",
+        });
+      } else {
+        setErrorMsg(err?.response?.data?.message || "Gagal menyimpan booking baru.");
+      }
     } finally {
       setIsSubmitting(false);
     }

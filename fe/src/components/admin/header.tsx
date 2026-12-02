@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { roleLabel } from "@/lib/auth";
 import { useMe } from "@/lib/use-me";
 import { api, TOKEN_KEY } from "@/lib/api";
+import PwaOfflineManager from "@/components/PwaOfflineManager";
 
 interface AdminHeaderProps {
   onToggleSidebar: () => void;
@@ -110,8 +111,9 @@ export default function AdminHeader({ onToggleSidebar }: AdminHeaderProps) {
           </button>
         </div>
 
-        {/* Info Tanggal & Dropdown Profil Kanan Atas */}
+        {/* Info Tanggal, Status Offline/Sync & Dropdown Profil Kanan Atas */}
         <div className="flex items-center gap-3">
+          <PwaOfflineManager />
           {/* User Profile Dropdown Button */}
           {isLoading || !me ? (
             <div className="flex items-center gap-2 pl-2 animate-pulse">

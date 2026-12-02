@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { enqueueOfflineRequest, isNetworkOfflineError } from "@/lib/offline-db";
 
 interface ArrivalDetailResponse {
   id: string;
@@ -130,18 +131,20 @@ export default function ArrivalReturnProcessPage() {
     setIsSubmitting(true);
     setErrorMsg(null);
 
+    const payload = {
+      fuel_photo_end: fuelPhotoEnd,
+      fuel_range_km_end: fuelRangeKmEnd,
+      condition_status: conditionStatus,
+      photo_damage: conditionStatus === "damaged" ? damagePhoto : null,
+      damage_description: conditionStatus === "damaged" ? damageDescription.trim() : "",
+      checklist,
+      odometer: odometerEnd,
+      paid_amount: paidTotal,
+      payment_status: remainingAmount === 0 ? "paid" : "unpaid",
+    };
+
     try {
-      const res = await api.post(`/admin/arrivals/${detail.id}/checkin`, {
-        fuel_photo_end: fuelPhotoEnd,
-        fuel_range_km_end: fuelRangeKmEnd,
-        condition_status: conditionStatus,
-        photo_damage: conditionStatus === "damaged" ? damagePhoto : null,
-        damage_description: conditionStatus === "damaged" ? damageDescription.trim() : "",
-        checklist,
-        odometer: odometerEnd,
-        paid_amount: paidTotal,
-        payment_status: remainingAmount === 0 ? "paid" : "unpaid",
-      });
+      const res = await api.post(`/admin/arrivals/${detail.id}/checkin`, payload);
 
       qc.invalidateQueries({ queryKey: ["admin", "arrivals"] });
       qc.invalidateQueries({ queryKey: ["admin", "dashboard"] });
@@ -152,7 +155,19 @@ export default function ArrivalReturnProcessPage() {
         router.push("/admin/arrivals");
       }, 1400);
     } catch (err: any) {
-      setErrorMsg(err?.response?.data?.message || "Gagal memproses pengembalian unit.");
+      if (isNetworkOfflineError(err)) {
+        await enqueueOfflineRequest({
+          type: "arrival",
+          title: `Kedatangan ${detail.vehicle.plateNumber}`,
+          endpoint: `/admin/arrivals/${detail.id}/checkin`,
+          method: "POST",
+          payload,
+        });
+        setSuccessMsg("Mode Offline: Data pengembalian disimpan di HP dan otomatis terkirim saat sinyal kembali!");
+        setTimeout(() => router.push("/admin/arrivals"), 1800);
+      } else {
+        setErrorMsg(err?.response?.data?.message || "Gagal memproses pengembalian unit.");
+      }
     } finally {
       setIsSubmitting(false);
     }
