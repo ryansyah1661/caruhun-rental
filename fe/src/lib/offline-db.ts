@@ -13,18 +13,61 @@ export interface OfflineOutboxItem {
   error?: string | null;
 }
 
+export interface OfflineCacheItem {
+  key: string;
+  data: any;
+  updatedAt: string;
+}
+
 class CaruhunOfflineDB extends Dexie {
   outbox!: Table<OfflineOutboxItem, number>;
+  cache!: Table<OfflineCacheItem, string>;
 
   constructor() {
     super("caruhun_offline_db");
     this.version(1).stores({
       outbox: "++id, type, createdAt",
     });
+    this.version(2).stores({
+      outbox: "++id, type, createdAt",
+      cache: "key, updatedAt",
+    });
   }
 }
 
 export const offlineDb = new CaruhunOfflineDB();
+
+export function buildApiCacheKey(url?: string, params?: Record<string, any>): string {
+  const cleanUrl = url || "";
+  if (!params || Object.keys(params).length === 0) return cleanUrl;
+  const qs = Object.keys(params)
+    .sort()
+    .filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== "")
+    .map((k) => `${k}=${encodeURIComponent(String(params[k]))}`)
+    .join("&");
+  return qs ? `${cleanUrl}?${qs}` : cleanUrl;
+}
+
+export async function saveApiCache(key: string, data: any): Promise<void> {
+  try {
+    await offlineDb.cache.put({
+      key,
+      data,
+      updatedAt: new Date().toISOString(),
+    });
+  } catch {
+    // Abaikan jika storage penuh / mode private
+  }
+}
+
+export async function getApiCache(key: string): Promise<any | null> {
+  try {
+    const row = await offlineDb.cache.get(key);
+    return row ? row.data : null;
+  } catch {
+    return null;
+  }
+}
 
 export function isNetworkOfflineError(err: any): boolean {
   if (typeof navigator !== "undefined" && !navigator.onLine) return true;

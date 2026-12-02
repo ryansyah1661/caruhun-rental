@@ -1,4 +1,5 @@
 import axios from "axios";
+import { buildApiCacheKey, getApiCache, isNetworkOfflineError, saveApiCache } from "@/lib/offline-db";
 
 export const TOKEN_KEY = "rental_token";
 
@@ -22,15 +23,42 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (res) => res,
-  (err) => {
+  (res) => {
+    if (typeof window !== "undefined" && res.config?.method?.toLowerCase() === "get") {
+      const key = buildApiCacheKey(res.config.url, res.config.params);
+      void saveApiCache(key, res.data);
+    }
+    return res;
+  },
+  async (err) => {
     if (err.response?.status === 401 && typeof window !== "undefined") {
       localStorage.removeItem(TOKEN_KEY);
       document.cookie = `${TOKEN_KEY}=; path=/; max-age=0;`;
       if (!window.location.pathname.startsWith("/login")) {
         window.location.href = "/login";
       }
+      return Promise.reject(err);
     }
+
+    // Fallback ke cache lokal Dexie saat mode offline untuk semua request GET
+    if (
+      typeof window !== "undefined" &&
+      err.config?.method?.toLowerCase() === "get" &&
+      isNetworkOfflineError(err)
+    ) {
+      const key = buildApiCacheKey(err.config.url, err.config.params);
+      const cached = await getApiCache(key);
+      if (cached !== null) {
+        return {
+          data: cached,
+          status: 200,
+          statusText: "OK (Offline Cache)",
+          headers: {},
+          config: err.config,
+        };
+      }
+    }
+
     return Promise.reject(err);
   },
 );
