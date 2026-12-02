@@ -1,4 +1,4 @@
-const CACHE_NAME = "caruhun-pwa-v2";
+const CACHE_NAME = "caruhun-pwa-v3";
 const PRECACHE_URLS = [
   "/admin",
   "/login",
@@ -53,11 +53,11 @@ self.addEventListener("fetch", (event) => {
         return response;
       })
       .catch(async () => {
-        const cached = await caches.match(request);
+        const cached = await caches.match(request, { ignoreSearch: true });
         if (cached) return cached;
 
         if (request.mode === "navigate") {
-          const adminFallback = await caches.match("/admin");
+          const adminFallback = await caches.match("/admin", { ignoreSearch: true });
           if (adminFallback) return adminFallback;
 
           return new Response(
