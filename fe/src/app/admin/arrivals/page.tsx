@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { useArrivals, ArrivalServiceType } from "@/lib/use-arrivals";
+import DeleteBookingModal, { DeleteBookingTarget } from "@/components/admin/DeleteBookingModal";
 
 export default function ArrivalPage() {
   const { data, isLoading } = useArrivals();
@@ -10,6 +11,7 @@ export default function ArrivalPage() {
   const [filterStatus, setFilterStatus] = useState<string>("Semua");
   const [filterService, setFilterService] = useState<string>("Semua");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [deleteTarget, setDeleteTarget] = useState<DeleteBookingTarget | null>(null);
 
   const arrivals = useMemo(() => data?.arrivals || [], [data?.arrivals]);
   const stats = data?.stats || { onTheWay: 0, needCheck: 0, inspectedDone: 0 };
@@ -272,13 +274,25 @@ export default function ArrivalPage() {
                         <div className="flex items-center justify-center gap-2">
                           <Link
                             href={`/admin/arrivals/${cleanBookingId}`}
-                            className={`w-36 h-9 rounded-xl font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center shadow-xs ${
+                            className={`px-3.5 h-9 rounded-xl font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center shadow-xs ${
                               item.status === "Inspeksi Selesai"
                                 ? "bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200"
                                 : "bg-amber-600 hover:bg-amber-700 text-white"
                             }`}>
                             {item.status === "Inspeksi Selesai" ? "Lihat Hasil Cek" : "Proses"}
                           </Link>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleteTarget({
+                                id: item.id,
+                                title: `${item.unitName} (${item.nopol})`,
+                                subtitle: `Penyewa: ${item.renterName}`,
+                              })
+                            }
+                            className="px-3 h-9 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs transition-colors cursor-pointer">
+                            Hapus
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -298,6 +312,7 @@ export default function ArrivalPage() {
           </table>
         </div>
       </div>
+      <DeleteBookingModal target={deleteTarget} onClose={() => setDeleteTarget(null)} />
     </div>
   );
 }

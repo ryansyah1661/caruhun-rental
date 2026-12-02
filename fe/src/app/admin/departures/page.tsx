@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { useDepartures } from "@/lib/use-departures";
+import DeleteBookingModal, { DeleteBookingTarget } from "@/components/admin/DeleteBookingModal";
 
 export default function DeparturePage() {
   const { data, isLoading } = useDepartures();
@@ -10,6 +11,7 @@ export default function DeparturePage() {
   const [filterStatus, setFilterStatus] = useState<string>("Semua");
   const [filterService, setFilterService] = useState<string>("Semua");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [deleteTarget, setDeleteTarget] = useState<DeleteBookingTarget | null>(null);
 
   const departures = useMemo(() => data?.departures || [], [data?.departures]);
   const stats = data?.stats || { ready: 0, ongoing: 0, completed: 0 };
@@ -280,9 +282,21 @@ export default function DeparturePage() {
                         <div className="flex items-center justify-center gap-2">
                           <Link
                             href={`/admin/departures/${cleanBookingId}`}
-                            className="w-28 h-9 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center shadow-sm">
+                            className="w-24 h-9 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center shadow-sm">
                             Proses
                           </Link>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleteTarget({
+                                id: item.id,
+                                title: `${item.unitName} (${item.nopol})`,
+                                subtitle: `Penyewa: ${item.renterName}`,
+                              })
+                            }
+                            className="px-3 h-9 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs transition-colors cursor-pointer">
+                            Hapus
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -302,6 +316,7 @@ export default function DeparturePage() {
           </table>
         </div>
       </div>
+      <DeleteBookingModal target={deleteTarget} onClose={() => setDeleteTarget(null)} />
     </div>
   );
 }

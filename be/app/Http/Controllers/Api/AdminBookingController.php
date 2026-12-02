@@ -291,4 +291,19 @@ class AdminBookingController extends Controller
             'booking' => $booking->load(['vehicle', 'customer']),
         ]);
     }
+
+    public function destroy(string $id): JsonResponse
+    {
+        $booking = Booking::with('vehicle')->findOrFail($id);
+
+        if ($booking->status === 'ongoing' && $booking->vehicle) {
+            $booking->vehicle->update(['status' => 'available']);
+        }
+
+        $booking->delete(); // Soft delete aman
+
+        return response()->json([
+            'message' => 'Data booking berhasil dihapus.',
+        ]);
+    }
 }

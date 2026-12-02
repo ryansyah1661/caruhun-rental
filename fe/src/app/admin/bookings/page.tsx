@@ -75,6 +75,8 @@ export default function BookingCalendarPage() {
   const [editCategory, setEditCategory] = useState<"CTN" | "RTR">("CTN");
   const [isSavingSchedule, setIsSavingSchedule] = useState(false);
   const [scheduleMsg, setScheduleMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [deletingBooking, setDeletingBooking] = useState<CalendarBooking | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // State Modal WhatsApp Gateway
   const [isWaModalOpen, setIsWaModalOpen] = useState(false);
@@ -168,6 +170,21 @@ export default function BookingCalendarPage() {
       });
     } finally {
       setIsSavingSchedule(false);
+    }
+  };
+
+  const handleDeleteBooking = async () => {
+    if (!deletingBooking) return;
+    setIsDeleting(true);
+    try {
+      await api.delete(`/admin/bookings/${deletingBooking.id}`);
+      if (activeBooking?.id === deletingBooking.id) {
+        setActiveBooking(null);
+      }
+      setDeletingBooking(null);
+      qc.invalidateQueries({ queryKey: ["admin"] });
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -623,6 +640,13 @@ export default function BookingCalendarPage() {
                     <span>WhatsApp</span>
                   </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setDeletingBooking(activeBooking)}
+                  className="w-full py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                  <span className="material-symbols-outlined text-[15px]">delete</span>
+                  <span>Hapus Booking</span>
+                </button>
               </div>
             </div>
           ) : (
@@ -711,6 +735,12 @@ export default function BookingCalendarPage() {
                           onClick={() => handleOpenWaModal(item)}
                           className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer">
                           WA
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeletingBooking(item)}
+                          className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs cursor-pointer">
+                          Hapus
                         </button>
                       </div>
                     </td>
@@ -926,6 +956,39 @@ export default function BookingCalendarPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Modal Konfirmasi Hapus Booking */}
+      {deletingBooking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined">delete_forever</span>
+              </div>
+              <div>
+                <h3 className="font-extrabold text-sm text-slate-900">Hapus Data Booking?</h3>
+                <p className="text-xs text-slate-500">
+                  {deletingBooking.shortNopol} &bull; {deletingBooking.renterName}
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingBooking(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleDeleteBooking}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50">
+                {isDeleting ? "Menghapus..." : "Ya, Hapus"}
+              </button>
+            </div>
           </div>
         </div>
       )}

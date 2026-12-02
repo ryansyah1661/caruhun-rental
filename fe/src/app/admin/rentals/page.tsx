@@ -3,12 +3,14 @@
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRentals } from "@/lib/use-rentals";
+import DeleteBookingModal, { DeleteBookingTarget } from "@/components/admin/DeleteBookingModal";
 
 export default function RentalHistoryPage() {
   const { data, isLoading } = useRentals();
 
   const [filterStatus, setFilterStatus] = useState<string>("Semua");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [deleteTarget, setDeleteTarget] = useState<DeleteBookingTarget | null>(null);
 
   const rentals = useMemo(() => data?.rentals || [], [data?.rentals]);
   const stats = data?.stats || {
@@ -173,11 +175,25 @@ export default function RentalHistoryPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3.5">
-                        <Link
-                          href={`/admin/rentals/${cleanBookingId}`}
-                          className="w-36 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center border border-slate-200/60">
-                          Detail Transaksi
-                        </Link>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <Link
+                            href={`/admin/rentals/${cleanBookingId}`}
+                            className="px-3 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center border border-slate-200/60">
+                            Detail
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleteTarget({
+                                id: item.id,
+                                title: `${item.unitName} (${item.nopol})`,
+                                subtitle: `Penyewa: ${item.renterName}`,
+                              })
+                            }
+                            className="px-3 h-9 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs transition-colors cursor-pointer">
+                            Hapus
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -193,6 +209,7 @@ export default function RentalHistoryPage() {
           </table>
         </div>
       </div>
+      <DeleteBookingModal target={deleteTarget} onClose={() => setDeleteTarget(null)} />
     </div>
   );
 }

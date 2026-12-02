@@ -4,6 +4,7 @@ import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { useDashboard, DashboardVehicle, DashboardRentalHistoryItem } from "@/lib/use-dashboard";
 import { useMe } from "@/lib/use-me";
+import DeleteBookingModal, { DeleteBookingTarget } from "@/components/admin/DeleteBookingModal";
 
 const MONTH_NAMES = [
   "Januari",
@@ -57,6 +58,7 @@ export default function Dashboard() {
   const [activeTab, setActiveTab] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [detailItem, setDetailItem] = useState<DashboardRentalHistoryItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteBookingTarget | null>(null);
 
   const fleetData: DashboardVehicle[] = useMemo(() => data?.vehicles || [], [data?.vehicles]);
   const overdueAlerts = useMemo(() => data?.overdueAlerts || [], [data?.overdueAlerts]);
@@ -463,6 +465,18 @@ export default function Dashboard() {
                               <span>Hubungi</span>
                             </a>
                           )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleteTarget({
+                                id: item.id,
+                                title: `${item.unitName} (${item.nopol})`,
+                                subtitle: `${item.date} • ${item.renterName}`,
+                              })
+                            }
+                            className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer transition-colors">
+                            Hapus
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -645,6 +659,7 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+      <DeleteBookingModal target={deleteTarget} onClose={() => setDeleteTarget(null)} />
     </div>
   );
 }

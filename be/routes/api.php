@@ -41,6 +41,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/admin/bookings', [AdminBookingController::class, 'store']);
     Route::get('/admin/bookings/{id}', [AdminBookingController::class, 'show']);
     Route::put('/admin/bookings/{id}', [AdminBookingController::class, 'update']);
+    Route::delete('/admin/bookings/{id}', [AdminBookingController::class, 'destroy']);
 
     // Admin Keberangkatan & Kedatangan
     Route::get('/admin/departures', [AdminDepartureController::class, 'index']);
