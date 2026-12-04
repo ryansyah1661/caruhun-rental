@@ -14,8 +14,23 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Caruhun Rental Armada",
-  description: "Sistem Manajemen & Operasional Rental Armada",
+  metadataBase: new URL("https://caruhuntrans.com"),
+  title: {
+    default: "Caruhun Trans — Rental Mobil Lepas Kunci, Driver & Bandara",
+    template: "%s | Caruhun Trans",
+  },
+  description:
+    "Caruhun Trans menyediakan sewa mobil MPV, SUV, City Car, hingga Hiace/Minibus terawat. Melayani Lepas Kunci, Dengan Driver, dan Drop-off Bandara di Jabodetabek & luar kota.",
+  openGraph: {
+    title: "Caruhun Trans — Solusi Armada Rental Mobil Berkualitas",
+    description:
+      "Sewa mobil Lepas Kunci, Dengan Driver, & Drop-off Bandara dengan unit terawat dan harga transparan.",
+    url: "https://caruhuntrans.com",
+    siteName: "Caruhun Trans",
+    locale: "id_ID",
+    type: "website",
+    images: [{ url: "/images/logo.png" }],
+  },
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,

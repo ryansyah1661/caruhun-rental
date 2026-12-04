@@ -98,8 +98,12 @@ export default function Navbar() {
           <div
             className={`pointer-events-auto flex items-center justify-between transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] overflow-visible
               bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-full
-              w-[95%] h-16 sm:h-20 px-6 sm:px-8
-              ${scrolled ? "max-w-4xl shadow-md border-slate-300" : "max-w-6xl shadow-sm"}`}>
+              px-5 sm:px-8
+              ${
+                scrolled
+                  ? "w-[88%] sm:w-[95%] max-w-4xl h-14 sm:h-16 shadow-lg border-slate-300"
+                  : "w-[95%] max-w-6xl h-16 sm:h-20 shadow-sm"
+              }`}>
             {/* Group Kiri (Logo + Navigasi) */}
             <div className="flex items-center gap-4 xl:gap-6 shrink-0">
               {/* Logo Brand */}
