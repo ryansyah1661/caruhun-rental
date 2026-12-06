@@ -12,6 +12,7 @@ export interface PageSection {
   title_highlight?: string;
   description?: string;
   image_path?: string;
+  image_url?: string;
   extra_items?: any;
 }
 

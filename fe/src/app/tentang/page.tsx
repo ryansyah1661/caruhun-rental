@@ -49,8 +49,8 @@ export default function TentangPage() {
             <div className="relative h-80 sm:h-96 rounded-2xl overflow-hidden shadow-md border border-slate-200 bg-slate-100">
               <img
                 src={
-                  sections?.hero?.image_path ||
-                  sections?.story?.image_path ||
+                  sections?.hero?.image_url ||
+                  sections?.story?.image_url ||
                   "https://images.unsplash.com/photo-1563720223185-11003d516935?q=80&w=1200&auto=format&fit=crop"
                 }
                 alt="Armada Caruhun Rental"
