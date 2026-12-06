@@ -32,6 +32,7 @@ export function usePageContent(slug: string) {
       const response = await api.get<PageContentResponse>(`/public/pages/${slug}`);
       return response.data;
     },
-    staleTime: 60 * 1000,
+    staleTime: 10 * 1000,
+    refetchOnWindowFocus: true,
   });
 }

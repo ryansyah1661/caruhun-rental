@@ -4,9 +4,12 @@ import React, { useState, useMemo } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useCatalog, CatalogVehicle, CategoryFilter } from "@/lib/use-catalog";
+import { usePageContent } from "@/lib/use-page-content";
 
 export default function KatalogPage() {
   const { data: vehicles = [], isLoading, isError, refetch } = useCatalog();
+  const { data: pageData } = usePageContent("katalog");
+  const heroSection = pageData?.sections?.hero;
 
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>("semua");
   const [searchQuery, setSearchQuery] = useState("");
@@ -37,17 +40,19 @@ export default function KatalogPage() {
       <section className="bg-white pt-32 sm:pt-36 pb-14 border-b border-slate-200">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-5">
           <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold">
-            Pilihan Armada Terlengkap & Terawat
+            {heroSection?.badge || "Pilihan Armada Terlengkap & Terawat"}
           </span>
 
           <h1 className="text-3xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight">
-            Katalog Armada Sewa <br />
-            <span className="text-amber-600">Siap Temani Perjalanan Anda</span>
+            {heroSection?.title || "Katalog Armada Sewa"} <br />
+            <span className="text-amber-600">
+              {heroSection?.title_highlight || "Siap Temani Perjalanan Anda"}
+            </span>
           </h1>
 
           <p className="text-xs sm:text-sm text-slate-600 max-w-2xl mx-auto leading-relaxed">
-            Temukan unit kendaraan yang sesuai dengan kebutuhan perjalanan Anda. Tersedia transmisi matic & manual,
-            layanan lepas kunci maupun dengan driver profesional.
+            {heroSection?.description ||
+              "Temukan unit kendaraan yang sesuai dengan kebutuhan perjalanan Anda. Tersedia transmisi matic & manual, layanan lepas kunci maupun dengan driver profesional."}
           </p>
         </div>
       </section>

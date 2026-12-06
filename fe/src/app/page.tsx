@@ -8,6 +8,7 @@ import CustomDurationPicker from "@/components/CustomDurationPicker";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useCatalog, CatalogVehicle, CategoryFilter } from "@/lib/use-catalog";
+import { usePageContent } from "@/lib/use-page-content";
 
 type ServicePackage = "lepas-kunci" | "dengan-driver" | "bandara";
 
@@ -42,6 +43,8 @@ const HOW_TO_RENT_STEPS = [
 export default function Home() {
   const router = useRouter();
   const { data: vehicles = [], isLoading, isError, refetch } = useCatalog();
+  const { data: pageData } = usePageContent("beranda");
+  const heroSection = pageData?.sections?.hero;
 
   // Filter & Search States
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>("semua");
@@ -148,14 +151,21 @@ Mohon konfirmasi ketersediaan jadwal & prosedurnya.`;
         id="hero"
         className="bg-white pt-28 sm:pt-36 lg:pt-40 pb-16 lg:pb-20 border-b border-slate-200 relative z-20">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
+          {heroSection?.badge && (
+            <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold">
+              {heroSection.badge}
+            </span>
+          )}
           <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-tight">
-            Solusi Armada Berkualitas <br />
-            <span className="text-amber-600">Untuk Perjalanan Tanpa Kendala</span>
+            {heroSection?.title || "Solusi Armada Berkualitas"} <br />
+            <span className="text-amber-600">
+              {heroSection?.title_highlight || "Untuk Perjalanan Tanpa Kendala"}
+            </span>
           </h1>
 
           <p className="text-base sm:text-lg text-slate-600 max-w-3xl mx-auto leading-relaxed">
-            Caruhun Rental Armada menyediakan unit kendaraan MPV, SUV, City Car, hingga Minibus dalam kondisi terawat.
-            Melayani sewa Lepas Kunci, Paket Dengan Driver, hingga Drop-off Bandara.
+            {heroSection?.description ||
+              "Caruhun Rental Armada menyediakan unit kendaraan MPV, SUV, City Car, hingga Minibus dalam kondisi terawat. Melayani sewa Lepas Kunci, Paket Dengan Driver, hingga Drop-off Bandara."}
           </p>
 
           {/* Interactive Booking / Schedule Check Bar */}
