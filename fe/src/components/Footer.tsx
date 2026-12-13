@@ -114,20 +114,40 @@ export default function Footer() {
             <ul className="space-y-3 text-xs text-slate-400">
               <li className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-[16px] text-amber-500 shrink-0">schedule</span>
-                <span>Operasional Pool: 06.00 – 22.00 WIB</span>
+                <span>Operasional Pool: 24 Jam</span>
               </li>
               <li className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-[16px] text-amber-500 shrink-0">call</span>
                 <a
-                  href="tel:+6282112102262"
+                  href="tel:+62 851-8851-8018"
                   className="hover:text-amber-400 transition-colors font-medium text-slate-300">
-                  +62 821-1210-2262
+                  +62 851-8851-8018
                 </a>
               </li>
               <li className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-[16px] text-amber-500 shrink-0">mail</span>
-                <a href="mailto:admin@caruhunrental.id" className="hover:text-amber-400 transition-colors">
-                  admin@caruhunrental.id
+                <a href="mailto:caruhuninfo@gmail.com" className="hover:text-amber-400 transition-colors">
+                  caruhuninfo@gmail.com
+                </a>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-[16px] text-amber-500 shrink-0">photo_camera</span>
+                <a
+                  href="https://instagram.com/caruhun_transport"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-amber-400 transition-colors">
+                  Instagram: @caruhun_transport
+                </a>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-[16px] text-amber-500 shrink-0">music_note</span>
+                <a
+                  href="https://tiktok.com/@caruhun.transport"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-amber-400 transition-colors">
+                  TikTok: @caruhun.transport
                 </a>
               </li>
             </ul>
