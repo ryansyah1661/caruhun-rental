@@ -133,7 +133,7 @@ export default function VehiclesPage() {
             Pantau ketersediaan armada pool: Tersedia di pool, Sedang Jalan (Disewa), Cuci Mobil, atau Di Bengkel.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/admin/tracking"
             className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer shrink-0">
@@ -525,7 +525,7 @@ export default function VehiclesPage() {
                 <Link
                   href="/admin/tracking"
                   className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between hover:bg-amber-100/70 transition-colors">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="material-symbols-outlined text-amber-600 text-base">fmd_good</span>
                     <span className="font-bold">Buka Monitoring GPS Unit Ini</span>
                   </div>

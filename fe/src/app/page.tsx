@@ -44,6 +44,7 @@ export default function Home() {
   const router = useRouter();
   const { data: vehicles = [], isLoading, isError, refetch } = useCatalog();
   const { data: pageData } = usePageContent("beranda");
+  const sections = pageData?.sections;
   const heroSection = pageData?.sections?.hero;
 
   // Filter & Search States
@@ -92,13 +93,32 @@ export default function Home() {
   };
 
   const filteredVehicles = useMemo(() => {
-    return vehicles.filter((item) => {
+    const matched = vehicles.filter((item) => {
       const matchesCat = selectedCategory === "semua" || item.category === selectedCategory;
       const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
       const { available } = checkVehicleAvailability(item);
       const matchesAvailability = !onlyAvailable || available;
       return matchesCat && matchesSearch && matchesAvailability;
     });
+
+    const grouped = new Map<string, CatalogVehicle & { unitCount: number; availableCount: number }>();
+    for (const item of matched) {
+      const key = item.name.trim().toLowerCase();
+      const { available } = checkVehicleAvailability(item);
+      const existing = grouped.get(key);
+      if (!existing) {
+        grouped.set(key, { ...item, unitCount: 1, availableCount: available ? 1 : 0 });
+      } else {
+        existing.unitCount += 1;
+        if (available) {
+          existing.availableCount += 1;
+          if (!checkVehicleAvailability(existing).available) {
+            Object.assign(existing, { ...item, unitCount: existing.unitCount, availableCount: existing.availableCount });
+          }
+        }
+      }
+    }
+    return Array.from(grouped.values());
   }, [vehicles, selectedCategory, searchQuery, onlyAvailable, pickupDate, durationDays]);
 
   const handleCekArmada = () => {
@@ -232,14 +252,15 @@ Mohon konfirmasi ketersediaan jadwal & prosedurnya.`;
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div className="space-y-4">
-              <span className="text-xs font-bold text-amber-600 uppercase tracking-wider">PROFIL PERUSAHAAN</span>
+              <span className="text-xs font-bold text-amber-600 uppercase tracking-wider">
+                {sections?.tentang_ringkas?.badge || "PROFIL PERUSAHAAN"}
+              </span>
               <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900 leading-snug">
-                Tentang Caruhun Rental Armada
+                {sections?.tentang_ringkas?.title || "Tentang Caruhun Rental Armada"}
               </h2>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                Caruhun Rental Armada adalah penyedia jasa transportasi dan sewa kendaraan terdepan yang berkomitmen
-                memberikan pengalaman perjalanan aman, nyaman, dan efisien. Dengan dukungan sistem manajemen operasional
-                modern, kami memastikan setiap armada dalam kondisi terbaik siap jalan.
+                {sections?.tentang_ringkas?.description ||
+                  "Caruhun Rental Armada adalah penyedia jasa transportasi dan sewa kendaraan terdepan yang berkomitmen memberikan pengalaman perjalanan aman, nyaman, dan efisien. Dengan dukungan sistem manajemen operasional modern, kami memastikan setiap armada dalam kondisi terbaik siap jalan."}
               </p>
               <div className="grid grid-cols-2 gap-4 pt-2">
                 <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
@@ -257,7 +278,10 @@ Mohon konfirmasi ketersediaan jadwal & prosedurnya.`;
 
             <div className="relative h-80 rounded-2xl overflow-hidden shadow-lg border border-slate-200">
               <img
-                src="https://images.unsplash.com/photo-1563720223185-11003d516935?q=80&w=1200&auto=format&fit=crop"
+                src={
+                  sections?.tentang_ringkas?.image_url ||
+                  "https://images.unsplash.com/photo-1563720223185-11003d516935?q=80&w=1200&auto=format&fit=crop"
+                }
                 alt="Caruhun Fleet Pool"
                 className="w-full h-full object-cover"
               />
@@ -271,49 +295,47 @@ Mohon konfirmasi ketersediaan jadwal & prosedurnya.`;
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="text-center max-w-2xl mx-auto space-y-2">
             <span className="text-xs font-bold text-amber-600 uppercase tracking-wider">MENGAPA MEMILIH KAMI</span>
-            <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900">Keunggulan Sewa di Caruhun</h2>
+            <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900">
+              {sections?.keunggulan_ringkas?.title || "Keunggulan Sewa di Caruhun"}
+            </h2>
+            {sections?.keunggulan_ringkas?.description && (
+              <p className="text-xs sm:text-sm text-slate-500">{sections.keunggulan_ringkas.description}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                <span className="material-symbols-outlined text-2xl">verified</span>
-              </div>
-              <h3 className="font-bold text-slate-900 text-base">Unit Prima & Terawat</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Setiap mobil rutin diservis berkala dan dibersihkan sebelum penyerahan ke penyewa.
-              </p>
-            </div>
-
-            <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                <span className="material-symbols-outlined text-2xl">key</span>
-              </div>
-              <h3 className="font-bold text-slate-900 text-base">Lepas Kunci & Driver</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Pilihan paket fleksibel sesuai kebutuhan Anda, lepas kunci maupun plus pengemudi berpengalaman.
-              </p>
-            </div>
-
-            <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                <span className="material-symbols-outlined text-2xl">support_agent</span>
-              </div>
-              <h3 className="font-bold text-slate-900 text-base">Respon Cepat 24/7</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Tim admin dan petugas pool siap melayani reservasi dan pertanyaan Anda setiap saat.
-              </p>
-            </div>
-
-            <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                <span className="material-symbols-outlined text-2xl">payments</span>
-              </div>
-              <h3 className="font-bold text-slate-900 text-base">Tarif Transparan</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Harga jujur tanpa biaya tersembunyi dengan nota resmi terbit secara cepat.
-              </p>
-            </div>
+            {(Array.isArray(sections?.keunggulan_ringkas?.extra_items) && sections.keunggulan_ringkas.extra_items.length > 0
+              ? (sections.keunggulan_ringkas.extra_items as { title: string; description: string }[])
+              : [
+                  {
+                    title: "Unit Prima & Terawat",
+                    description: "Setiap mobil rutin diservis berkala dan dibersihkan sebelum penyerahan ke penyewa.",
+                  },
+                  {
+                    title: "Lepas Kunci & Driver",
+                    description: "Pilihan paket fleksibel sesuai kebutuhan Anda, lepas kunci maupun plus pengemudi berpengalaman.",
+                  },
+                  {
+                    title: "Respon Cepat 24/7",
+                    description: "Tim admin dan petugas pool siap melayani reservasi dan pertanyaan Anda setiap saat.",
+                  },
+                  {
+                    title: "Tarif Transparan",
+                    description: "Harga jujur tanpa biaya tersembunyi dengan nota resmi terbit secara cepat.",
+                  },
+                ]
+            ).map((card, idx) => {
+              const icons = ["verified", "key", "support_agent", "payments"];
+              return (
+                <div key={idx} className="bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                  <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                    <span className="material-symbols-outlined text-2xl">{icons[idx % icons.length]}</span>
+                  </div>
+                  <h3 className="font-bold text-slate-900 text-base">{card.title}</h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">{card.description}</p>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -450,7 +472,14 @@ Mohon konfirmasi ketersediaan jadwal & prosedurnya.`;
 
                   <div className="p-5 space-y-4 flex-1 flex flex-col justify-between">
                     <div>
-                      <h3 className="font-bold text-lg text-slate-900">{vehicle.name}</h3>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-bold text-lg text-slate-900">{vehicle.name}</h3>
+                        {vehicle.unitCount > 1 && (
+                          <span className="shrink-0 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
+                            {vehicle.unitCount} Unit
+                          </span>
+                        )}
+                      </div>
 
                       {/* Info Jadwal Bentrok Jika Sudah Dibooking */}
                       {!available && conflictSlot && (
@@ -551,17 +580,22 @@ Mohon konfirmasi ketersediaan jadwal & prosedurnya.`;
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="max-w-2xl space-y-2">
             <span className="text-xs font-bold text-amber-600 uppercase tracking-wider">PANDUAN PEMESANAN</span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Cara Sewa di Caruhun</h2>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+              {sections?.cara_sewa?.title || "Cara Sewa di Caruhun"}
+            </h2>
             <p className="text-xs sm:text-sm text-slate-600">
-              Ikuti 5 langkah mudah berikut untuk memesan armada sesuai kebutuhan perjalanan Anda.
+              {sections?.cara_sewa?.description || "Ikuti 5 langkah mudah berikut untuk memesan armada sesuai kebutuhan perjalanan Anda."}
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 relative">
-            {HOW_TO_RENT_STEPS.map((item, idx) => (
-              <div key={item.step} className="relative flex flex-col space-y-3">
+            {(Array.isArray(sections?.cara_sewa?.extra_items) && sections.cara_sewa.extra_items.length > 0
+              ? sections.cara_sewa.extra_items
+              : HOW_TO_RENT_STEPS
+            ).map((item: any, idx: number, arr: any[]) => (
+              <div key={item.step || idx} className="relative flex flex-col space-y-3">
                 {/* Garis Penghubung Horizontal Desktop */}
-                {idx < HOW_TO_RENT_STEPS.length - 1 && (
+                {idx < arr.length - 1 && (
                   <div className="hidden lg:block absolute top-4 left-9 right-0 h-[2px] bg-slate-300 z-0" />
                 )}
 
@@ -571,7 +605,7 @@ Mohon konfirmasi ketersediaan jadwal & prosedurnya.`;
 
                 <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex-1 space-y-1.5">
                   <h3 className="font-bold text-sm text-slate-900">{item.title}</h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">{item.desc}</p>
+                  <p className="text-xs text-slate-600 leading-relaxed">{item.description || item.desc}</p>
                 </div>
               </div>
             ))}

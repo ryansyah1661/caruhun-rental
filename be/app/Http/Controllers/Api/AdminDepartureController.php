@@ -17,16 +17,23 @@ class AdminDepartureController extends Controller
     public function index(Request $request): JsonResponse
     {
         $today = Carbon::today();
+        $tomorrowEnd = $today->copy()->addDay()->endOfDay();
 
-        // 1. Ambil jadwal keberangkatan HARI INI saja agar petugas lapangan langsung fokus
+        // 1. Ambil jadwal keberangkatan HARI INI & BESOK (agar unit yang diambil malam sebelumnya bisa langsung diproses)
         $departures = Booking::with(['vehicle', 'customer', 'handovers'])
             ->where('status', '!=', 'cancelled')
-            ->whereDate('start_at', $today)
+            ->whereBetween('start_at', [$today->copy()->startOfDay(), $tomorrowEnd])
             ->orderBy('start_at', 'asc')
             ->get()
-            ->map(function ($b) use ($today) {
+            ->map(function ($b) {
                 $start = Carbon::parse($b->start_at);
-                $departureTime = 'Hari Ini, ' . $start->format('H:i') . ' WIB';
+                if ($start->isToday()) {
+                    $departureTime = 'Hari Ini, ' . $start->format('H:i') . ' WIB';
+                } elseif ($start->isTomorrow()) {
+                    $departureTime = 'Besok, ' . $start->format('H:i') . ' WIB';
+                } else {
+                    $departureTime = $start->translatedFormat('d M Y, H:i') . ' WIB';
+                }
 
                 $destination = $b->notes ?: 'Dalam Kota / Rute Sewa Standar';
                 $serviceRaw = $b->service_type ?: ($b->with_driver ? 'Driver' : 'LK');
@@ -67,13 +74,17 @@ class AdminDepartureController extends Controller
             })
             ->values();
 
-        // 2. Metrik kartu statistik hari ini
+        // 2. Metrik kartu statistik hari ini & besok
         $readyCount = Booking::whereIn('status', ['confirmed', 'pending'])
-            ->whereDate('start_at', $today)
+            ->whereBetween('start_at', [$today->copy()->startOfDay(), $tomorrowEnd])
             ->count();
 
-        $ongoingCount = Booking::where('status', 'ongoing')->whereDate('start_at', $today)->count();
-        $completedCount = Booking::where('status', 'completed')->whereDate('start_at', $today)->count();
+        $ongoingCount = Booking::where('status', 'ongoing')
+            ->whereBetween('start_at', [$today->copy()->startOfDay(), $tomorrowEnd])
+            ->count();
+        $completedCount = Booking::where('status', 'completed')
+            ->whereBetween('start_at', [$today->copy()->startOfDay(), $tomorrowEnd])
+            ->count();
 
         return response()->json([
             'departures' => $departures,

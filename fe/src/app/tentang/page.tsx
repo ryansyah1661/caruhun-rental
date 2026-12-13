@@ -49,6 +49,7 @@ export default function TentangPage() {
             <div className="relative h-80 sm:h-96 rounded-2xl overflow-hidden shadow-md border border-slate-200 bg-slate-100">
               <img
                 src={
+                  sections?.profil?.image_url ||
                   sections?.hero?.image_url ||
                   sections?.story?.image_url ||
                   "https://images.unsplash.com/photo-1563720223185-11003d516935?q=80&w=1200&auto=format&fit=crop"
@@ -61,13 +62,13 @@ export default function TentangPage() {
             {/* Konten Teks & Statistik Real-Time */}
             <div className="space-y-5">
               <span className="text-xs font-bold text-amber-600 uppercase tracking-wider">
-                {sections?.story?.badge || "SIAPA KAMI"}
+                {sections?.profil?.badge || sections?.story?.badge || "SIAPA KAMI"}
               </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-snug">
-                {sections?.story?.title || "Mengutamakan Kualitas Armada & Ketepatan Layanan"}
+                {sections?.profil?.title || sections?.story?.title || "Mengutamakan Kualitas Armada & Ketepatan Layanan"}
               </h2>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                {sections?.story?.description || (
+                {sections?.profil?.description || sections?.story?.description || (
                   <>
                     <strong>Caruhun Rental Armada</strong> didirikan dengan komitmen menjawab kebutuhan transportasi
                     yang transparan, mudah diakses, dan dapat diandalkan. Kami memahami bahwa keamanan di jalan dimulai
@@ -118,8 +119,8 @@ export default function TentangPage() {
               </div>
               <h3 className="text-xl font-extrabold text-slate-900">Visi Kami</h3>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Menjadi penyedia layanan penyewaan kendaraan paling tepercaya dan berstandar profesional tinggi yang
-                memberikan ketenangan serta kenyamanan di setiap perjalanan pelanggan.
+                {(sections?.visi_misi?.extra_items as { visi?: string } | undefined)?.visi ||
+                  "Menjadi penyedia layanan penyewaan kendaraan paling tepercaya dan berstandar profesional tinggi yang memberikan ketenangan serta kenyamanan di setiap perjalanan pelanggan."}
               </p>
             </div>
 
@@ -130,26 +131,18 @@ export default function TentangPage() {
               </div>
               <h3 className="text-xl font-extrabold text-slate-900">Misi Kami</h3>
               <ul className="space-y-2.5 text-sm text-slate-600">
-                <li className="flex items-start gap-2">
-                  <span className="material-symbols-outlined text-[18px] text-emerald-600 shrink-0 mt-0.5">
-                    check_circle
-                  </span>
-                  <span>Menyediakan armada bersih, wangi, dan terawat secara teknis melalui inspeksi rutin.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="material-symbols-outlined text-[18px] text-emerald-600 shrink-0 mt-0.5">
-                    check_circle
-                  </span>
-                  <span>
-                    Memberikan kemudahan proses pemesanan, transparansi tarif, serta dokumen administrasi resmi.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="material-symbols-outlined text-[18px] text-emerald-600 shrink-0 mt-0.5">
-                    check_circle
-                  </span>
-                  <span>Menghadirkan pengemudi ramah, berpengalaman, dan menguasai rute perjalanan.</span>
-                </li>
+                {((sections?.visi_misi?.extra_items as { misi?: string[] } | undefined)?.misi || [
+                  "Menyediakan armada bersih, wangi, dan terawat secara teknis melalui inspeksi rutin.",
+                  "Memberikan kemudahan proses pemesanan, transparansi tarif, serta dokumen administrasi resmi.",
+                  "Menghadirkan tim driver dan staf lapangan yang profesional, ramah, dan berpengalaman.",
+                ]).map((misiText, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="material-symbols-outlined text-[18px] text-emerald-600 shrink-0 mt-0.5">
+                      check_circle
+                    </span>
+                    <span>{misiText}</span>
+                  </li>
+                ))}
               </ul>
             </div>
           </div>
@@ -161,48 +154,46 @@ export default function TentangPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="text-center max-w-2xl mx-auto space-y-2">
             <span className="text-xs font-bold text-amber-600 uppercase tracking-wider">LAYANAN KAMI</span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Pilihan Paket Sewa Fleksibel</h2>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+              {sections?.paket_sewa?.title || "Pilihan Paket Sewa Fleksibel"}
+            </h2>
             <p className="text-xs sm:text-sm text-slate-500">
-              Sesuaikan kebutuhan perjalanan Anda dengan tiga opsi layanan utama dari Caruhun.
+              {sections?.paket_sewa?.description || "Sesuaikan kebutuhan perjalanan Anda dengan tiga opsi layanan utama dari Caruhun."}
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Layanan 1 */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-              <div className="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
-                <span className="material-symbols-outlined text-2xl">key</span>
-              </div>
-              <h3 className="font-bold text-lg text-slate-900">Sewa Lepas Kunci</h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Nikmati privasi dan kebebasan mengatur jadwal perjalanan Anda sendiri dengan persyaratan verifikasi yang
-                mudah dan cepat.
-              </p>
-            </div>
-
-            {/* Layanan 2 */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-              <div className="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
-                <span className="material-symbols-outlined text-2xl">airline_seat_recline_normal</span>
-              </div>
-              <h3 className="font-bold text-lg text-slate-900">Sewa Dengan Driver</h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Perjalanan bisnis maupun wisata keluarga jadi lebih santai bersama tim pengemudi kami yang profesional,
-                rapi, dan tepat waktu.
-              </p>
-            </div>
-
-            {/* Layanan 3 */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-              <div className="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
-                <span className="material-symbols-outlined text-2xl">flight_takeoff</span>
-              </div>
-              <h3 className="font-bold text-lg text-slate-900">Antar-Jemput Bandara</h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Layanan drop-off dan pick-up bandara yang terjadwal akurat agar Anda tidak perlu khawatir tertinggal
-                penerbangan.
-              </p>
-            </div>
+            {(Array.isArray(sections?.paket_sewa?.extra_items) && sections.paket_sewa.extra_items.length > 0
+              ? (sections.paket_sewa.extra_items as { title: string; description: string }[])
+              : [
+                  {
+                    title: "Sewa Lepas Kunci",
+                    description:
+                      "Nikmati privasi dan kebebasan mengatur jadwal perjalanan Anda sendiri dengan persyaratan verifikasi yang mudah dan cepat.",
+                  },
+                  {
+                    title: "Sewa Dengan Driver",
+                    description:
+                      "Perjalanan bisnis maupun wisata keluarga jadi lebih santai bersama tim pengemudi kami yang profesional, rapi, dan tepat waktu.",
+                  },
+                  {
+                    title: "Antar-Jemput Bandara",
+                    description:
+                      "Layanan drop-off dan pick-up bandara yang terjadwal akurat agar Anda tidak perlu khawatir tertinggal penerbangan.",
+                  },
+                ]
+            ).map((paket, idx) => {
+              const icons = ["key", "airline_seat_recline_normal", "flight_takeoff"];
+              return (
+                <div key={idx} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                  <div className="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
+                    <span className="material-symbols-outlined text-2xl">{icons[idx % icons.length]}</span>
+                  </div>
+                  <h3 className="font-bold text-lg text-slate-900">{paket.title}</h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{paket.description}</p>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -211,10 +202,12 @@ export default function TentangPage() {
       <section className="py-16 bg-white">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="bg-slate-900 rounded-3xl p-8 sm:p-12 text-center text-white space-y-6 shadow-xl">
-            <h2 className="text-2xl sm:text-3xl font-extrabold">Siap Merencanakan Perjalanan Anda?</h2>
+            <h2 className="text-2xl sm:text-3xl font-extrabold">
+              {sections?.cta?.title || "Siap Merencanakan Perjalanan Anda?"}
+            </h2>
             <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto leading-relaxed">
-              Cek ketersediaan armada kami sekarang atau hubungi admin melalui WhatsApp untuk konsultasi jadwal dan
-              penawaran harga terbaik.
+              {sections?.cta?.description ||
+                "Cek ketersediaan armada kami sekarang atau hubungi admin melalui WhatsApp untuk konsultasi jadwal dan penawaran harga terbaik."}
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
               <Link

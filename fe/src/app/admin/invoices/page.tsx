@@ -2,12 +2,13 @@
 
 import React, { useState, useMemo, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { useBookings } from "@/lib/use-bookings";
+import { useBookings, useBookingFormOptions } from "@/lib/use-bookings";
 
 interface LineItem {
   id: string;
+  item: string;
   description: string;
-  qty: string;
+  qty: number;
   unitPrice: number;
 }
 
@@ -20,10 +21,13 @@ function InvoiceBuilderContent() {
   const initialBookingId = searchParams.get("bookingId") || "";
 
   const { data: bookingRes } = useBookings();
+  const { data: formOptions } = useBookingFormOptions();
   const bookings = useMemo(() => bookingRes?.bookings || [], [bookingRes?.bookings]);
+  const customers = useMemo(() => formOptions?.customers || [], [formOptions?.customers]);
 
   const [docType, setDocType] = useState<"invoice" | "nota">("invoice");
   const [selectedBookingId, setSelectedBookingId] = useState<string>(initialBookingId);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
 
   const todayFormatted = useMemo(
     () =>
@@ -49,9 +53,9 @@ function InvoiceBuilderContent() {
   const [rentalPeriod, setRentalPeriod] = useState<string>("-");
   const [serviceLabel, setServiceLabel] = useState<string>("Lepas Kunci");
 
-  // Rincian Item & Pembayaran
+  // Rincian Item & Pembayaran (Manual)
   const [items, setItems] = useState<LineItem[]>([
-    { id: "1", description: "Sewa Kendaraan", qty: "1 Hari", unitPrice: 350000 },
+    { id: "1", item: "Sewa Mobil", description: "Unit armada harian", qty: 1, unitPrice: 350000 },
   ]);
   const [discount, setDiscount] = useState<number>(0);
   const [paidAmount, setPaidAmount] = useState<number>(0);
@@ -88,10 +92,9 @@ function InvoiceBuilderContent() {
     setItems([
       {
         id: "main",
-        description: `Sewa ${found.unitName} (${found.shortNopol}) • ${
-          found.serviceType === "LK" ? "Lepas Kunci" : found.serviceType
-        }`,
-        qty: found.duration,
+        item: `Sewa ${found.unitName} (${found.shortNopol})`,
+        description: `${found.serviceType === "LK" ? "Lepas Kunci" : found.serviceType} • ${found.duration}`,
+        qty: 1,
         unitPrice: found.totalAmount || 0,
       },
     ]);
@@ -106,7 +109,7 @@ function InvoiceBuilderContent() {
   };
 
   const subtotal = useMemo(
-    () => items.reduce((sum, item) => sum + Number(item.unitPrice || 0), 0),
+    () => items.reduce((sum, item) => sum + Number(item.qty || 0) * Number(item.unitPrice || 0), 0),
     [items]
   );
   const grandTotal = Math.max(0, subtotal - discount);
@@ -116,7 +119,7 @@ function InvoiceBuilderContent() {
   const handleAddItem = () => {
     setItems((prev) => [
       ...prev,
-      { id: String(Date.now()), description: "Biaya Tambahan (Overtime / BBM / Antar)", qty: "1x", unitPrice: 0 },
+      { id: String(Date.now()), item: "", description: "", qty: 1, unitPrice: 0 },
     ]);
   };
 
@@ -136,7 +139,7 @@ function InvoiceBuilderContent() {
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">Generator Invoice & Nota</h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Template standar sementara (siap cetak / simpan PDF). Pilih dari data booking atau isi manual.
+              Pilih data booking atau isi manual, lalu cetak atau simpan PDF.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -171,19 +174,46 @@ function InvoiceBuilderContent() {
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* Panel Editor Kiri (Disembunyikan saat cetak) */}
           <div className="xl:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs space-y-4 text-xs print:hidden">
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Tarik Data dari Booking (Opsional)</label>
-              <select
-                value={selectedBookingId}
-                onChange={(e) => setSelectedBookingId(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-800">
-                <option value="">-- Input Manual / Pilih Booking --</option>
-                {bookings.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.shortNopol} • {b.renterName} ({b.startDate})
-                  </option>
-                ))}
-              </select>
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Pilih Pelanggan</label>
+                  <select
+                    value={selectedCustomerId}
+                    onChange={(e) => {
+                      const cid = e.target.value;
+                      setSelectedCustomerId(cid);
+                      const c = customers.find((x) => x.id === cid);
+                      if (c) {
+                        setCustomerName(c.name);
+                        setCustomerPhone(c.phone || "-");
+                      }
+                    }}
+                    className="w-full h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-800">
+                    <option value="">-- Pilih Pelanggan --</option>
+                    {customers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} ({c.phone})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Pilih Jadwal Booking</label>
+                  <select
+                    value={selectedBookingId}
+                    onChange={(e) => setSelectedBookingId(e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-800">
+                    <option value="">-- Pilih Booking --</option>
+                    {bookings.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.shortNopol} • {b.renterName} ({b.startDate})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <p className="text-[11px] text-slate-400">Atau isi manual di bawah.</p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -271,37 +301,48 @@ function InvoiceBuilderContent() {
                 </button>
               </div>
               {items.map((it) => (
-                <div key={it.id} className="grid grid-cols-12 gap-1.5 items-center">
+                <div key={it.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <div className="grid grid-cols-12 gap-1.5 items-center">
+                    <input
+                      type="text"
+                      value={it.item}
+                      onChange={(e) => handleUpdateItem(it.id, "item", e.target.value)}
+                      placeholder="Nama Item (misal: Sewa Avanza)"
+                      className="col-span-6 h-8 px-2.5 rounded-lg bg-white border border-slate-200 text-[11px] font-bold"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      value={it.qty}
+                      onChange={(e) => handleUpdateItem(it.id, "qty", Math.max(1, Number(e.target.value) || 1))}
+                      placeholder="Qty"
+                      className="col-span-2 h-8 px-2 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-center"
+                    />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={it.unitPrice.toLocaleString("id-ID")}
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/\D/g, "");
+                        handleUpdateItem(it.id, "unitPrice", raw === "" ? 0 : Number(raw));
+                      }}
+                      placeholder="Harga"
+                      className="col-span-3 h-8 px-2 rounded-lg bg-white border border-slate-200 font-mono text-[11px] font-bold text-right"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveItem(it.id)}
+                      className="col-span-1 h-8 rounded-lg text-rose-500 hover:bg-rose-50 flex items-center justify-center cursor-pointer">
+                      <span className="material-symbols-outlined text-[16px]">delete</span>
+                    </button>
+                  </div>
                   <input
                     type="text"
                     value={it.description}
                     onChange={(e) => handleUpdateItem(it.id, "description", e.target.value)}
-                    placeholder="Deskripsi"
-                    className="col-span-6 h-9 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-medium"
+                    placeholder="Deskripsi item (opsional, misal: Dengan Driver / Drop Bandara)"
+                    className="w-full h-8 px-2.5 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-600"
                   />
-                  <input
-                    type="text"
-                    value={it.qty}
-                    onChange={(e) => handleUpdateItem(it.id, "qty", e.target.value)}
-                    placeholder="Durasi"
-                    className="col-span-2 h-9 px-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-center"
-                  />
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={it.unitPrice.toLocaleString("id-ID")}
-                    onChange={(e) => {
-                      const raw = e.target.value.replace(/\D/g, "");
-                      handleUpdateItem(it.id, "unitPrice", raw === "" ? 0 : Number(raw));
-                    }}
-                    className="col-span-3 h-9 px-2 rounded-lg bg-slate-50 border border-slate-200 font-mono text-[11px] font-bold text-right"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveItem(it.id)}
-                    className="col-span-1 h-9 rounded-lg text-rose-500 hover:bg-rose-50 flex items-center justify-center cursor-pointer">
-                    <span className="material-symbols-outlined text-[16px]">delete</span>
-                  </button>
                 </div>
               ))}
             </div>
@@ -412,18 +453,25 @@ function InvoiceBuilderContent() {
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-900 text-white">
-                    <th className="px-3.5 py-2.5 rounded-tl-lg">Deskripsi Layanan</th>
-                    <th className="px-3.5 py-2.5 text-center">Durasi / Qty</th>
+                    <th className="px-3.5 py-2.5 rounded-tl-lg">Item & Deskripsi</th>
+                    <th className="px-3.5 py-2.5 text-center">Qty</th>
+                    <th className="px-3.5 py-2.5 text-right">Harga</th>
                     <th className="px-3.5 py-2.5 text-right rounded-tr-lg">Jumlah</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 border-x border-b border-slate-200">
                   {items.map((it) => (
                     <tr key={it.id}>
-                      <td className="px-3.5 py-3 font-semibold text-slate-800">{it.description}</td>
-                      <td className="px-3.5 py-3 text-center text-slate-600">{it.qty}</td>
-                      <td className="px-3.5 py-3 text-right font-mono font-bold text-slate-900">
+                      <td className="px-3.5 py-3">
+                        <div className="font-bold text-slate-900">{it.item || "-"}</div>
+                        {it.description && <div className="text-[11px] text-slate-500 mt-0.5">{it.description}</div>}
+                      </td>
+                      <td className="px-3.5 py-3 text-center text-slate-700 font-bold">{it.qty}</td>
+                      <td className="px-3.5 py-3 text-right font-mono text-slate-600">
                         {formatRupiah(it.unitPrice)}
+                      </td>
+                      <td className="px-3.5 py-3 text-right font-mono font-bold text-slate-900">
+                        {formatRupiah(Number(it.qty || 0) * Number(it.unitPrice || 0))}
                       </td>
                     </tr>
                   ))}

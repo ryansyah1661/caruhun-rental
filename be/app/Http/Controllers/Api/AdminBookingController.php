@@ -146,24 +146,44 @@ class AdminBookingController extends Controller
             'customer_id' => 'nullable|exists:customers,id',
             'customer_name' => 'required_without:customer_id|string|max:255',
             'customer_phone' => 'required_without:customer_id|string|max:50',
-            'customer_id_number' => 'nullable|string|max:50',
-            'customer_license_number' => 'nullable|string|max:50',
-            'customer_kk_number' => 'nullable|string|max:50',
-            'customer_address' => 'nullable|string|max:500',
+            'customer_ktp_photo' => 'nullable|string',
+            'customer_kk_photo' => 'nullable|string',
+            'customer_sim_photo' => 'nullable|string',
+            'customer_house_photo' => 'nullable|string',
+            'customer_employee_id_photo' => 'nullable|string',
+            'customer_utility_bill_photo' => 'nullable|string',
+            'customer_house_ownership_photo' => 'nullable|string',
         ]);
 
-        // Jika Lepas Kunci & Pelanggan Baru, pastikan dokumen identitas terisi
-        if ($data['service_type'] === 'LK' && empty($data['customer_id'])) {
+        // Jika Karhun + Lepas Kunci & Pelanggan Baru, wajib upload 4 foto survei
+        if ($data['service_type'] === 'LK' && $data['customer_category'] === 'CTN' && empty($data['customer_id'])) {
             if (
-                empty($data['customer_id_number']) ||
-                empty($data['customer_license_number']) ||
-                empty($data['customer_kk_number'])
+                empty($data['customer_ktp_photo']) ||
+                empty($data['customer_kk_photo']) ||
+                empty($data['customer_sim_photo']) ||
+                empty($data['customer_house_photo'])
             ) {
                 return response()->json([
-                    'message' => 'Untuk layanan Lepas Kunci dengan Pelanggan Baru, wajib mengisi Nomor KTP, SIM, dan KK.',
+                    'message' => 'Untuk Karhun Lepas Kunci (Pelanggan Baru), wajib mengunggah Foto KTP, Foto KK, Foto SIM A, dan Foto Rumah.',
                 ], 422);
             }
         }
+
+        $saveBase64Photo = function (?string $base64, string $folder = 'customer_surveys'): ?string {
+            if (! $base64) return null;
+            if (str_starts_with($base64, 'data:image')) {
+                $parts = explode(',', $base64, 2);
+                if (count($parts) === 2) {
+                    $decoded = base64_decode($parts[1]);
+                    if ($decoded !== false) {
+                        $filename = $folder . '/' . Str::random(24) . '.jpg';
+                        \Illuminate\Support\Facades\Storage::disk('public')->put($filename, $decoded);
+                        return $filename;
+                    }
+                }
+            }
+            return null;
+        };
 
         if (! empty($data['customer_id'])) {
             $customer = Customer::findOrFail($data['customer_id']);
@@ -172,10 +192,13 @@ class AdminBookingController extends Controller
                 'name' => trim($data['customer_name']),
                 'phone' => trim($data['customer_phone']),
                 'category' => $data['customer_category'],
-                'id_number' => $data['customer_id_number'] ?? null,
-                'license_number' => $data['customer_license_number'] ?? null,
-                'kk_number' => $data['customer_kk_number'] ?? null,
-                'address' => $data['customer_address'] ?? null,
+                'id_card_path' => $saveBase64Photo($data['customer_ktp_photo'] ?? null),
+                'kk_card_path' => $saveBase64Photo($data['customer_kk_photo'] ?? null),
+                'license_path' => $saveBase64Photo($data['customer_sim_photo'] ?? null),
+                'house_photo_path' => $saveBase64Photo($data['customer_house_photo'] ?? null),
+                'employee_id_path' => $saveBase64Photo($data['customer_employee_id_photo'] ?? null),
+                'utility_bill_path' => $saveBase64Photo($data['customer_utility_bill_photo'] ?? null),
+                'house_ownership_path' => $saveBase64Photo($data['customer_house_ownership_photo'] ?? null),
             ]);
         }
 

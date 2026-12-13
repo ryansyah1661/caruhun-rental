@@ -98,7 +98,9 @@ const PAGE_CONFIGS: PageConfig[] = [
   },
 ];
 
-const DEFAULT_CORPORATE_PARTNERS = [
+type PartnerItem = { name?: string; icon?: string; logo?: string };
+
+const DEFAULT_CORPORATE_PARTNERS: PartnerItem[] = [
   { name: "PT Surya Logistik", icon: "local_shipping" },
   { name: "Mandiri Travel", icon: "flight_takeoff" },
   { name: "Auto2000 Cilandak", icon: "car_repair" },
@@ -184,7 +186,7 @@ const DEFAULT_PACKAGE_RULES: Record<string, { title: string; description: string
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
 
 export default function AdminKontenWebsitePage() {
-  const [activeSlug, setActiveSlug] = useState<PageSlug>("partner");
+  const [activeSlug, setActiveSlug] = useState<PageSlug>("beranda");
   const [badge, setBadge] = useState("");
   const [title, setTitle] = useState("");
   const [titleHighlight, setTitleHighlight] = useState("");
@@ -194,9 +196,9 @@ export default function AdminKontenWebsitePage() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   // Khusus Tab Partner: Partners List & Models
-  const [partnersList, setPartnersList] = useState(DEFAULT_CORPORATE_PARTNERS);
+  const [partnersList, setPartnersList] = useState<PartnerItem[]>(DEFAULT_CORPORATE_PARTNERS);
   const [newPartnerName, setNewPartnerName] = useState("");
-  const [newPartnerIcon, setNewPartnerIcon] = useState("business");
+  const [newPartnerLogo, setNewPartnerLogo] = useState<string | null>(null);
   const [partnerSectionTitle, setPartnerSectionTitle] = useState("Partner & Pelanggan Perusahaan");
   const [partnerSectionDesc, setPartnerSectionDesc] = useState("Telah dipercaya oleh berbagai instansi, bengkel resmi, dan perusahaan terkemuka.");
 
@@ -215,6 +217,73 @@ export default function AdminKontenWebsitePage() {
   // Save states for tarif sections
   const [isSavingZones, setIsSavingZones] = useState(false);
   const [isSavingRules, setIsSavingRules] = useState(false);
+
+  // Khusus Tab Beranda (home)
+  const [homeAboutBadge, setHomeAboutBadge] = useState("TENTANG CARUHUN TRANS");
+  const [homeAboutTitle, setHomeAboutTitle] = useState("Partner Perjalanan Terpercaya di Jabodetabek");
+  const [homeAboutDesc, setHomeAboutDesc] = useState("Caruhun Trans hadir untuk memenuhi kebutuhan mobilitas Anda dengan unit kendaraan terbaru, terawat, dan pelayanan ramah. Baik untuk keperluan bisnis, liburan keluarga, maupun acara khusus.");
+  const [homeAboutImageFile, setHomeAboutImageFile] = useState<File | null>(null);
+  const [homeAboutImageUrl, setHomeAboutImageUrl] = useState<string | null>(null);
+  const [homeKeunggulanTitle, setHomeKeunggulanTitle] = useState("Keunggulan Sewa di Caruhun");
+  const [homeKeunggulanDesc, setHomeKeunggulanDesc] = useState("Mengapa ratusan pelanggan mempercayakan perjalanan mereka bersama kami.");
+  const [homeKeunggulanCards, setHomeKeunggulanCards] = useState([
+    { title: "Unit Prima & Terawat", description: "Selalu dilakukan pengecekan rutin, servis berkala, dan pembersihan menyeluruh sebelum unit diserahkan." },
+    { title: "Lepas Kunci & Driver", description: "Pilihan layanan fleksibel sesuai kebutuhan Anda, baik berkendara sendiri maupun dengan driver berpengalaman." },
+    { title: "Respon Cepat 24/7", description: "Tim admin dan layanan darurat kami siap membantu kebutuhan konsultasi maupun kendala di perjalanan." },
+    { title: "Tarif Transparan", description: "Harga sewa jelas sejak awal tanpa biaya tersembunyi, lengkap dengan rincian antar-jemput yang pasti." },
+  ]);
+  const [homeCaraSewaTitle, setHomeCaraSewaTitle] = useState("Cara Sewa di Caruhun");
+  const [homeCaraSewaDesc, setHomeCaraSewaDesc] = useState("Proses booking cepat dan mudah, cukup 4 langkah hingga unit siap jalan.");
+  const [homeCaraSewaSteps, setHomeCaraSewaSteps] = useState([
+    { step: "1", title: "Pilih Unit & Tanggal", description: "Tentukan mobil yang sesuai kebutuhan beserta tanggal mulai dan selesai sewa." },
+    { step: "2", title: "Konfirmasi Admin", description: "Hubungi kami via WhatsApp untuk cek ketersediaan unit dan rincian total biaya." },
+    { step: "3", title: "Lengkapi Dokumen", description: "Kirimkan foto identitas (KTP/SIM) untuk verifikasi data penyewa." },
+    { step: "4", title: "Unit Siap Jalan", description: "Ambil unit di pool atau nikmati layanan antar langsung ke lokasi Anda." },
+  ]);
+
+  // Khusus Tab Tentang Kami (tentang)
+  const [tentangProfilBadge, setTentangProfilBadge] = useState("PROFIL PERUSAHAAN");
+  const [tentangProfilTitle, setTentangProfilTitle] = useState("Mengutamakan Keamanan, Kenyamanan, dan Ketepatan Waktu");
+  const [tentangProfilDesc, setTentangProfilDesc] = useState("Berawal dari komitmen menyediakan transportasi yang layak dan terpercaya, Caruhun Trans terus berkembang melayani pelanggan perorangan, keluarga, hingga korporasi di wilayah Jabodetabek dan sekitarnya.");
+  const [tentangProfilImageFile, setTentangProfilImageFile] = useState<File | null>(null);
+  const [tentangProfilImageUrl, setTentangProfilImageUrl] = useState<string | null>(null);
+  const [tentangVisi, setTentangVisi] = useState("Menjadi penyedia jasa sewa mobil terdepan yang dikenal karena keandalan unit, transparansi harga, dan pelayanan pelanggan yang unggul.");
+  const [tentangMisiList, setTentangMisiList] = useState<string[]>([
+    "Menjaga seluruh armada dalam kondisi prima melalui perawatan berkala yang ketat.",
+    "Memberikan kemudahan proses pemesanan dengan syarat yang jelas dan transparan.",
+    "Menghadirkan tim driver dan staf lapangan yang profesional, ramah, dan berpengalaman.",
+  ]);
+  const [tentangPaketTitle, setTentangPaketTitle] = useState("Pilihan Paket Sewa Fleksibel");
+  const [tentangPaketDesc, setTentangPaketDesc] = useState("Sesuaikan layanan transportasi dengan rencana perjalanan Anda.");
+  const [tentangPaketCards, setTentangPaketCards] = useState([
+    { title: "Sewa Lepas Kunci", description: "Kebebasan penuh berkendara bersama keluarga atau rekan bisnis dengan privasi terjaga." },
+    { title: "Sewa Dengan Driver", description: "Perjalanan lebih santai dengan pengemudi berpengalaman yang menguasai rute Jabodetabek." },
+    { title: "Antar-Jemput Bandara", description: "Layanan tepat waktu untuk penjemputan maupun pengantaran ke Bandara Soekarno-Hatta & Halim." },
+  ]);
+  const [tentangCtaTitle, setTentangCtaTitle] = useState("Siap Merencanakan Perjalanan Anda?");
+  const [tentangCtaDesc, setTentangCtaDesc] = useState("Konsultasikan kebutuhan armada Anda bersama tim kami sekarang.");
+
+  // Khusus Tab Keunggulan (keunggulan)
+  const [keunggulanListTitle, setKeunggulanListTitle] = useState("Standar Pelayanan Caruhun Trans");
+  const [keunggulanListDesc, setKeunggulanListDesc] = useState("Kami memastikan setiap detail perjalanan Anda berjalan aman dan nyaman.");
+  const [keunggulanCards, setKeunggulanCards] = useState([
+    { title: "Unit Bersih & Wangi", description: "Setiap kendaraan melewati proses pencucian dan sterilisasi kabin sebelum diserahkan ke penyewa." },
+    { title: "Perawatan Berkala Resmi", description: "Servis rutin di bengkel resmi untuk memastikan mesin, rem, dan kaki-kaki selalu dalam kondisi optimal." },
+    { title: "Asuransi & Keamanan", description: "Perlindungan menyeluruh dan dukungan darurat di jalan untuk ketenangan pikiran Anda." },
+    { title: "Admin Responsif", description: "Pelayanan ramah dan cepat tanggap mulai dari konsultasi, booking, hingga pengembalian unit." },
+  ]);
+  const [keunggulanCaraTitle, setKeunggulanCaraTitle] = useState("Cara Sewa di Caruhun");
+  const [keunggulanCaraDesc, setKeunggulanCaraDesc] = useState("Proses booking cepat dan mudah, cukup 4 langkah hingga unit siap jalan.");
+  const [keunggulanCaraSteps, setKeunggulanCaraSteps] = useState([
+    { step: "1", title: "Pilih Unit & Tanggal", description: "Tentukan mobil yang sesuai kebutuhan beserta tanggal mulai dan selesai sewa." },
+    { step: "2", title: "Konfirmasi Admin", description: "Hubungi kami via WhatsApp untuk cek ketersediaan unit dan rincian total biaya." },
+    { step: "3", title: "Lengkapi Dokumen", description: "Kirimkan foto identitas (KTP/SIM) untuk verifikasi data penyewa." },
+    { step: "4", title: "Unit Siap Jalan", description: "Ambil unit di pool atau nikmati layanan antar langsung ke lokasi Anda." },
+  ]);
+  const [keunggulanCtaTitle, setKeunggulanCtaTitle] = useState("Rasakan Pengalaman Sewa Mobil yang Lebih Aman");
+  const [keunggulanCtaDesc, setKeunggulanCtaDesc] = useState("Hubungi tim kami untuk mendapatkan penawaran terbaik sesuai jadwal Anda.");
+
+  const [isSavingExtra, setIsSavingExtra] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -252,6 +321,85 @@ export default function AdminKontenWebsitePage() {
       setTitleHighlight(hero?.title_highlight ?? fallback.title_highlight);
       setDescription(hero?.description ?? fallback.description);
       setCurrentImageUrl(hero?.image_url ?? null);
+
+      if (slug === "beranda") {
+        const sAbout = sections?.tentang_ringkas;
+        if (sAbout) {
+          if (sAbout.badge) setHomeAboutBadge(sAbout.badge);
+          if (sAbout.title) setHomeAboutTitle(sAbout.title);
+          if (sAbout.description) setHomeAboutDesc(sAbout.description);
+          setHomeAboutImageUrl(sAbout.image_url ?? null);
+        }
+        const sKeunggulan = sections?.keunggulan_ringkas;
+        if (sKeunggulan) {
+          if (sKeunggulan.title) setHomeKeunggulanTitle(sKeunggulan.title);
+          if (sKeunggulan.description) setHomeKeunggulanDesc(sKeunggulan.description);
+          if (Array.isArray(sKeunggulan.extra_items) && sKeunggulan.extra_items.length > 0) {
+            setHomeKeunggulanCards(sKeunggulan.extra_items);
+          }
+        }
+        const sCara = sections?.cara_sewa;
+        if (sCara) {
+          if (sCara.title) setHomeCaraSewaTitle(sCara.title);
+          if (sCara.description) setHomeCaraSewaDesc(sCara.description);
+          if (Array.isArray(sCara.extra_items) && sCara.extra_items.length > 0) {
+            setHomeCaraSewaSteps(sCara.extra_items);
+          }
+        }
+      }
+
+      if (slug === "tentang") {
+        const sProfil = sections?.profil;
+        if (sProfil) {
+          if (sProfil.badge) setTentangProfilBadge(sProfil.badge);
+          if (sProfil.title) setTentangProfilTitle(sProfil.title);
+          if (sProfil.description) setTentangProfilDesc(sProfil.description);
+          setTentangProfilImageUrl(sProfil.image_url ?? null);
+        }
+        const sVisiMisi = sections?.visi_misi;
+        if (sVisiMisi?.extra_items) {
+          const vm = sVisiMisi.extra_items;
+          if (vm.visi) setTentangVisi(vm.visi);
+          if (Array.isArray(vm.misi) && vm.misi.length > 0) setTentangMisiList(vm.misi);
+        }
+        const sPaket = sections?.paket_sewa;
+        if (sPaket) {
+          if (sPaket.title) setTentangPaketTitle(sPaket.title);
+          if (sPaket.description) setTentangPaketDesc(sPaket.description);
+          if (Array.isArray(sPaket.extra_items) && sPaket.extra_items.length > 0) {
+            setTentangPaketCards(sPaket.extra_items);
+          }
+        }
+        const sCta = sections?.cta;
+        if (sCta) {
+          if (sCta.title) setTentangCtaTitle(sCta.title);
+          if (sCta.description) setTentangCtaDesc(sCta.description);
+        }
+      }
+
+      if (slug === "keunggulan") {
+        const sDaftar = sections?.daftar_keunggulan;
+        if (sDaftar) {
+          if (sDaftar.title) setKeunggulanListTitle(sDaftar.title);
+          if (sDaftar.description) setKeunggulanListDesc(sDaftar.description);
+          if (Array.isArray(sDaftar.extra_items) && sDaftar.extra_items.length > 0) {
+            setKeunggulanCards(sDaftar.extra_items);
+          }
+        }
+        const sCara = sections?.cara_sewa;
+        if (sCara) {
+          if (sCara.title) setKeunggulanCaraTitle(sCara.title);
+          if (sCara.description) setKeunggulanCaraDesc(sCara.description);
+          if (Array.isArray(sCara.extra_items) && sCara.extra_items.length > 0) {
+            setKeunggulanCaraSteps(sCara.extra_items);
+          }
+        }
+        const sCta = sections?.cta;
+        if (sCta) {
+          if (sCta.title) setKeunggulanCtaTitle(sCta.title);
+          if (sCta.description) setKeunggulanCtaDesc(sCta.description);
+        }
+      }
 
       if (slug === "partner") {
         if (sections?.partners?.extra_items && Array.isArray(sections.partners.extra_items)) {
@@ -317,6 +465,56 @@ export default function AdminKontenWebsitePage() {
     );
   };
 
+  // Helper generik untuk simpan section statis tambahan
+  const saveExtraSection = async (
+    slug: PageSlug,
+    sectionKey: string,
+    payload: {
+      badge?: string;
+      title?: string;
+      description?: string;
+      extra_items?: unknown;
+      imageFile?: File | null;
+    },
+    successMessage: string
+  ) => {
+    setIsSavingExtra(sectionKey);
+    setFeedback(null);
+    try {
+      const token = getAuthToken();
+      const formData = new FormData();
+      if (payload.badge !== undefined) formData.append("badge", payload.badge);
+      if (payload.title !== undefined) formData.append("title", payload.title);
+      if (payload.description !== undefined) formData.append("description", payload.description);
+      if (payload.extra_items !== undefined) {
+        formData.append("extra_items", JSON.stringify(payload.extra_items));
+      }
+      if (payload.imageFile) {
+        formData.append("image", payload.imageFile);
+      }
+
+      const res = await fetch(`${API_BASE}/admin/pages/${slug}/${sectionKey}`, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.message || "Gagal menyimpan section.");
+
+      setFeedback({ type: "success", text: successMessage });
+      await loadSectionData(slug);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal menyimpan section.";
+      setFeedback({ type: "error", text: msg });
+    } finally {
+      setIsSavingExtra(null);
+    }
+  };
+
   // Simpan Hero Banner
   const handleSubmitHero = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -362,12 +560,33 @@ export default function AdminKontenWebsitePage() {
     }
   };
 
-  // Tambah Partner Baru ke List
+  // Tambah Partner Baru ke List (Logo Wajib, Nama Opsional)
   const handleAddPartner = () => {
-    if (!newPartnerName.trim()) return;
-    setPartnersList((prev) => [...prev, { name: newPartnerName.trim(), icon: newPartnerIcon || "business" }]);
+    if (!newPartnerLogo) {
+      setFeedback({ type: "error", text: "Silakan upload logo partner terlebih dahulu." });
+      return;
+    }
+    setPartnersList((prev) => [
+      ...prev,
+      {
+        ...(newPartnerName.trim() ? { name: newPartnerName.trim() } : {}),
+        logo: newPartnerLogo,
+      },
+    ]);
     setNewPartnerName("");
-    setNewPartnerIcon("business");
+    setNewPartnerLogo(null);
+  };
+
+  const handlePartnerLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      setFeedback({ type: "error", text: "Ukuran logo partner maksimal 1MB." });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setNewPartnerLogo(reader.result as string);
+    reader.readAsDataURL(file);
   };
 
   // Hapus Partner dari List
@@ -794,30 +1013,38 @@ export default function AdminKontenWebsitePage() {
             </div>
 
             {/* Tambah Partner Baru */}
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
               <span className="text-xs font-bold text-slate-700 block">Tambah Mitra / Perusahaan Baru:</span>
               <div className="flex flex-col sm:flex-row items-center gap-2">
                 <input
                   type="text"
                   value={newPartnerName}
                   onChange={(e) => setNewPartnerName(e.target.value)}
-                  placeholder="Nama Instansi/Perusahaan (misal: PT Wijaya Karya)"
+                  placeholder="Nama Instansi / Perusahaan (Opsional)"
                   className="flex-1 w-full px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
                 />
-                <select
-                  value={newPartnerIcon}
-                  onChange={(e) => setNewPartnerIcon(e.target.value)}
-                  className="w-full sm:w-44 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-800 cursor-pointer">
-                  <option value="business">Ikon: Bisnis/Gedung</option>
-                  <option value="apartment">Ikon: Apartemen</option>
-                  <option value="account_balance">Ikon: Bank / Keuangan</option>
-                  <option value="local_shipping">Ikon: Logistik / Truk</option>
-                  <option value="flight_takeoff">Ikon: Travel / Bandara</option>
-                  <option value="car_repair">Ikon: Bengkel / Otomotif</option>
-                  <option value="health_and_safety">Ikon: Medis / RS</option>
-                  <option value="celebration">Ikon: Event / EO</option>
-                  <option value="cell_tower">Ikon: Telekomunikasi</option>
-                </select>
+                <label className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-white border border-amber-300 hover:border-amber-500 text-xs font-bold text-slate-800 flex items-center justify-center gap-2 cursor-pointer shrink-0">
+                  {newPartnerLogo ? (
+                    <img src={newPartnerLogo} alt="Logo" className="w-5 h-5 object-contain rounded" />
+                  ) : (
+                    <span className="material-symbols-outlined text-base text-amber-600">add_photo_alternate</span>
+                  )}
+                  <span>{newPartnerLogo ? "Ganti Logo" : "Upload Logo (Wajib)"}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    onChange={handlePartnerLogoChange}
+                    className="hidden"
+                  />
+                </label>
+                {newPartnerLogo && (
+                  <button
+                    type="button"
+                    onClick={() => setNewPartnerLogo(null)}
+                    className="px-2.5 py-2 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold cursor-pointer">
+                    Reset
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleAddPartner}
@@ -840,10 +1067,20 @@ export default function AdminKontenWebsitePage() {
                     key={pIdx}
                     className="flex items-center justify-between p-3 rounded-xl bg-white border border-slate-200 hover:border-amber-400 transition-colors shadow-2xs group">
                     <div className="flex items-center gap-2.5 overflow-hidden">
-                      <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                        <span className="material-symbols-outlined text-lg">{partner.icon || "business"}</span>
-                      </div>
-                      <span className="font-bold text-xs text-slate-800 truncate">{partner.name}</span>
+                      {partner.logo ? (
+                        <img
+                          src={partner.logo}
+                          alt={partner.name || "Logo Mitra"}
+                          className="w-8 h-8 rounded-lg object-contain bg-slate-50 border border-slate-200 p-0.5 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 font-extrabold text-[11px] flex items-center justify-center shrink-0">
+                          {(partner.name || "PT").substring(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <span className="font-bold text-xs text-slate-800 truncate">
+                        {partner.name || "Logo Mitra"}
+                      </span>
                     </div>
                     <button
                       type="button"
@@ -1193,6 +1430,652 @@ export default function AdminKontenWebsitePage() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== KONTEN KHUSUS BERANDA ==================== */}
+      {activeSlug === "beranda" && (
+        <div className="space-y-6">
+          {/* 2. Section Tentang Ringkas */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">2. Section Tentang Ringkas</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Tampil di bawah hero banner Beranda.</p>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingExtra === "tentang_ringkas"}
+                onClick={() =>
+                  saveExtraSection(
+                    "beranda",
+                    "tentang_ringkas",
+                    {
+                      badge: homeAboutBadge,
+                      title: homeAboutTitle,
+                      description: homeAboutDesc,
+                      imageFile: homeAboutImageFile,
+                    },
+                    "Section Tentang Ringkas berhasil disimpan!"
+                  )
+                }
+                className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-extrabold text-xs shadow-sm cursor-pointer self-start sm:self-auto"
+              >
+                {isSavingExtra === "tentang_ringkas" ? "Menyimpan..." : "Simpan Tentang Ringkas"}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Label Badge</label>
+                <input
+                  type="text"
+                  value={homeAboutBadge}
+                  onChange={(e) => setHomeAboutBadge(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Judul Section</label>
+                <input
+                  type="text"
+                  value={homeAboutTitle}
+                  onChange={(e) => setHomeAboutTitle(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Deskripsi</label>
+              <textarea
+                rows={3}
+                value={homeAboutDesc}
+                onChange={(e) => setHomeAboutDesc(e.target.value)}
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Foto Pendukung (Opsional)</label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => setHomeAboutImageFile(e.target.files?.[0] || null)}
+                className="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100 file:cursor-pointer cursor-pointer"
+              />
+              {homeAboutImageUrl && !homeAboutImageFile && (
+                <p className="text-[11px] text-slate-500 mt-1">Foto saat ini tersimpan di server.</p>
+              )}
+            </div>
+          </div>
+
+          {/* 3. Section Keunggulan */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">3. Section Keunggulan Sewa</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Judul & 4 kartu keunggulan di Beranda.</p>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingExtra === "keunggulan_ringkas"}
+                onClick={() =>
+                  saveExtraSection(
+                    "beranda",
+                    "keunggulan_ringkas",
+                    {
+                      title: homeKeunggulanTitle,
+                      description: homeKeunggulanDesc,
+                      extra_items: homeKeunggulanCards,
+                    },
+                    "Section Keunggulan Beranda berhasil disimpan!"
+                  )
+                }
+                className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-extrabold text-xs shadow-sm cursor-pointer self-start sm:self-auto"
+              >
+                {isSavingExtra === "keunggulan_ringkas" ? "Menyimpan..." : "Simpan Keunggulan"}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Judul Section</label>
+                <input
+                  type="text"
+                  value={homeKeunggulanTitle}
+                  onChange={(e) => setHomeKeunggulanTitle(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Subjudul</label>
+                <input
+                  type="text"
+                  value={homeKeunggulanDesc}
+                  onChange={(e) => setHomeKeunggulanDesc(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {homeKeunggulanCards.map((card, idx) => (
+                <div key={idx} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <input
+                    type="text"
+                    value={card.title}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setHomeKeunggulanCards((prev) => prev.map((c, i) => (i === idx ? { ...c, title: val } : c)));
+                    }}
+                    placeholder={`Judul Kartu ${idx + 1}`}
+                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold focus:outline-none focus:border-amber-500"
+                  />
+                  <textarea
+                    rows={2}
+                    value={card.description}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setHomeKeunggulanCards((prev) => prev.map((c, i) => (i === idx ? { ...c, description: val } : c)));
+                    }}
+                    placeholder="Keterangan"
+                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 4. Section Cara Sewa */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">4. Section Cara Sewa</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Langkah-langkah pemesanan di Beranda.</p>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingExtra === "cara_sewa"}
+                onClick={() =>
+                  saveExtraSection(
+                    "beranda",
+                    "cara_sewa",
+                    {
+                      title: homeCaraSewaTitle,
+                      description: homeCaraSewaDesc,
+                      extra_items: homeCaraSewaSteps,
+                    },
+                    "Section Cara Sewa Beranda berhasil disimpan!"
+                  )
+                }
+                className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-extrabold text-xs shadow-sm cursor-pointer self-start sm:self-auto"
+              >
+                {isSavingExtra === "cara_sewa" ? "Menyimpan..." : "Simpan Cara Sewa"}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Judul Section</label>
+                <input
+                  type="text"
+                  value={homeCaraSewaTitle}
+                  onChange={(e) => setHomeCaraSewaTitle(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Subjudul</label>
+                <input
+                  type="text"
+                  value={homeCaraSewaDesc}
+                  onChange={(e) => setHomeCaraSewaDesc(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {homeCaraSewaSteps.map((st, idx) => (
+                <div key={idx} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div className="text-[11px] font-extrabold text-amber-700">Langkah {st.step}</div>
+                  <input
+                    type="text"
+                    value={st.title}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setHomeCaraSewaSteps((prev) => prev.map((c, i) => (i === idx ? { ...c, title: val } : c)));
+                    }}
+                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold focus:outline-none focus:border-amber-500"
+                  />
+                  <textarea
+                    rows={2}
+                    value={st.description}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setHomeCaraSewaSteps((prev) => prev.map((c, i) => (i === idx ? { ...c, description: val } : c)));
+                    }}
+                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== KONTEN KHUSUS TENTANG KAMI ==================== */}
+      {activeSlug === "tentang" && (
+        <div className="space-y-6">
+          {/* 2. Profil Perusahaan */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">2. Profil & Cerita Perusahaan</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Tampil di bawah header halaman Tentang Kami.</p>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingExtra === "profil"}
+                onClick={() =>
+                  saveExtraSection(
+                    "tentang",
+                    "profil",
+                    {
+                      badge: tentangProfilBadge,
+                      title: tentangProfilTitle,
+                      description: tentangProfilDesc,
+                      imageFile: tentangProfilImageFile,
+                    },
+                    "Profil Perusahaan berhasil disimpan!"
+                  )
+                }
+                className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-extrabold text-xs shadow-sm cursor-pointer self-start sm:self-auto"
+              >
+                {isSavingExtra === "profil" ? "Menyimpan..." : "Simpan Profil"}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Label Badge</label>
+                <input
+                  type="text"
+                  value={tentangProfilBadge}
+                  onChange={(e) => setTentangProfilBadge(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Judul Profil</label>
+                <input
+                  type="text"
+                  value={tentangProfilTitle}
+                  onChange={(e) => setTentangProfilTitle(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Deskripsi / Cerita Singkat</label>
+              <textarea
+                rows={3}
+                value={tentangProfilDesc}
+                onChange={(e) => setTentangProfilDesc(e.target.value)}
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Foto Profil / Kantor (Opsional)</label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => setTentangProfilImageFile(e.target.files?.[0] || null)}
+                className="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100 file:cursor-pointer cursor-pointer"
+              />
+              {tentangProfilImageUrl && !tentangProfilImageFile && (
+                <p className="text-[11px] text-slate-500 mt-1">Foto saat ini tersimpan di server.</p>
+              )}
+            </div>
+          </div>
+
+          {/* 3. Visi & Misi */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">3. Visi & Misi</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Visi dan daftar poin misi perusahaan.</p>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingExtra === "visi_misi"}
+                onClick={() =>
+                  saveExtraSection(
+                    "tentang",
+                    "visi_misi",
+                    {
+                      title: "Visi & Misi",
+                      extra_items: { visi: tentangVisi, misi: tentangMisiList },
+                    },
+                    "Visi & Misi berhasil disimpan!"
+                  )
+                }
+                className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-extrabold text-xs shadow-sm cursor-pointer self-start sm:self-auto"
+              >
+                {isSavingExtra === "visi_misi" ? "Menyimpan..." : "Simpan Visi & Misi"}
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Visi Kami</label>
+              <textarea
+                rows={2}
+                value={tentangVisi}
+                onChange={(e) => setTentangVisi(e.target.value)}
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-slate-700">Poin Misi Kami</label>
+              {tentangMisiList.map((m, idx) => (
+                <input
+                  key={idx}
+                  type="text"
+                  value={m}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setTentangMisiList((prev) => prev.map((item, i) => (i === idx ? val : item)));
+                  }}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* 4. Paket Sewa */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">4. Pilihan Paket Sewa</h2>
+                <p className="text-xs text-slate-500 mt-0.5">3 kartu pilihan paket di halaman Tentang Kami.</p>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingExtra === "paket_sewa"}
+                onClick={() =>
+                  saveExtraSection(
+                    "tentang",
+                    "paket_sewa",
+                    {
+                      title: tentangPaketTitle,
+                      description: tentangPaketDesc,
+                      extra_items: tentangPaketCards,
+                    },
+                    "Pilihan Paket Sewa berhasil disimpan!"
+                  )
+                }
+                className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-extrabold text-xs shadow-sm cursor-pointer self-start sm:self-auto"
+              >
+                {isSavingExtra === "paket_sewa" ? "Menyimpan..." : "Simpan Paket Sewa"}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <input
+                type="text"
+                value={tentangPaketTitle}
+                onChange={(e) => setTentangPaketTitle(e.target.value)}
+                placeholder="Judul Section"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+              />
+              <input
+                type="text"
+                value={tentangPaketDesc}
+                onChange={(e) => setTentangPaketDesc(e.target.value)}
+                placeholder="Subjudul"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {tentangPaketCards.map((card, idx) => (
+                <div key={idx} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <input
+                    type="text"
+                    value={card.title}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setTentangPaketCards((prev) => prev.map((c, i) => (i === idx ? { ...c, title: val } : c)));
+                    }}
+                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold focus:outline-none focus:border-amber-500"
+                  />
+                  <textarea
+                    rows={2}
+                    value={card.description}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setTentangPaketCards((prev) => prev.map((c, i) => (i === idx ? { ...c, description: val } : c)));
+                    }}
+                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 5. CTA Bawah */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">5. Banner Ajakan (CTA Bawah)</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Teks ajakan di bagian paling bawah halaman Tentang Kami.</p>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingExtra === "cta"}
+                onClick={() =>
+                  saveExtraSection(
+                    "tentang",
+                    "cta",
+                    { title: tentangCtaTitle, description: tentangCtaDesc },
+                    "Banner Ajakan Tentang Kami berhasil disimpan!"
+                  )
+                }
+                className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-extrabold text-xs shadow-sm cursor-pointer self-start sm:self-auto"
+              >
+                {isSavingExtra === "cta" ? "Menyimpan..." : "Simpan Banner Ajakan"}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <input
+                type="text"
+                value={tentangCtaTitle}
+                onChange={(e) => setTentangCtaTitle(e.target.value)}
+                placeholder="Judul Ajakan"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+              />
+              <input
+                type="text"
+                value={tentangCtaDesc}
+                onChange={(e) => setTentangCtaDesc(e.target.value)}
+                placeholder="Keterangan Singkat"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== KONTEN KHUSUS KEUNGGULAN ==================== */}
+      {activeSlug === "keunggulan" && (
+        <div className="space-y-6">
+          {/* 2. Daftar Kartu Keunggulan */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">2. Daftar Kartu Keunggulan</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Judul section dan kartu-kartu keunggulan di halaman Keunggulan.</p>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingExtra === "daftar_keunggulan"}
+                onClick={() =>
+                  saveExtraSection(
+                    "keunggulan",
+                    "daftar_keunggulan",
+                    {
+                      title: keunggulanListTitle,
+                      description: keunggulanListDesc,
+                      extra_items: keunggulanCards,
+                    },
+                    "Daftar Keunggulan berhasil disimpan!"
+                  )
+                }
+                className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-extrabold text-xs shadow-sm cursor-pointer self-start sm:self-auto"
+              >
+                {isSavingExtra === "daftar_keunggulan" ? "Menyimpan..." : "Simpan Daftar Keunggulan"}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <input
+                type="text"
+                value={keunggulanListTitle}
+                onChange={(e) => setKeunggulanListTitle(e.target.value)}
+                placeholder="Judul Section"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+              />
+              <input
+                type="text"
+                value={keunggulanListDesc}
+                onChange={(e) => setKeunggulanListDesc(e.target.value)}
+                placeholder="Subjudul"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {keunggulanCards.map((card, idx) => (
+                <div key={idx} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <input
+                    type="text"
+                    value={card.title}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setKeunggulanCards((prev) => prev.map((c, i) => (i === idx ? { ...c, title: val } : c)));
+                    }}
+                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold focus:outline-none focus:border-amber-500"
+                  />
+                  <textarea
+                    rows={2}
+                    value={card.description}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setKeunggulanCards((prev) => prev.map((c, i) => (i === idx ? { ...c, description: val } : c)));
+                    }}
+                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 3. Cara Sewa */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">3. Section Cara Sewa</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Langkah-langkah pemesanan di halaman Keunggulan.</p>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingExtra === "cara_sewa"}
+                onClick={() =>
+                  saveExtraSection(
+                    "keunggulan",
+                    "cara_sewa",
+                    {
+                      title: keunggulanCaraTitle,
+                      description: keunggulanCaraDesc,
+                      extra_items: keunggulanCaraSteps,
+                    },
+                    "Section Cara Sewa Keunggulan berhasil disimpan!"
+                  )
+                }
+                className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-extrabold text-xs shadow-sm cursor-pointer self-start sm:self-auto"
+              >
+                {isSavingExtra === "cara_sewa" ? "Menyimpan..." : "Simpan Cara Sewa"}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <input
+                type="text"
+                value={keunggulanCaraTitle}
+                onChange={(e) => setKeunggulanCaraTitle(e.target.value)}
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+              />
+              <input
+                type="text"
+                value={keunggulanCaraDesc}
+                onChange={(e) => setKeunggulanCaraDesc(e.target.value)}
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {keunggulanCaraSteps.map((st, idx) => (
+                <div key={idx} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div className="text-[11px] font-extrabold text-amber-700">Langkah {st.step}</div>
+                  <input
+                    type="text"
+                    value={st.title}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setKeunggulanCaraSteps((prev) => prev.map((c, i) => (i === idx ? { ...c, title: val } : c)));
+                    }}
+                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold focus:outline-none focus:border-amber-500"
+                  />
+                  <textarea
+                    rows={2}
+                    value={st.description}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setKeunggulanCaraSteps((prev) => prev.map((c, i) => (i === idx ? { ...c, description: val } : c)));
+                    }}
+                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 4. CTA Bawah */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">4. Banner Ajakan (CTA Bawah)</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Teks ajakan di bagian paling bawah halaman Keunggulan.</p>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingExtra === "cta"}
+                onClick={() =>
+                  saveExtraSection(
+                    "keunggulan",
+                    "cta",
+                    { title: keunggulanCtaTitle, description: keunggulanCtaDesc },
+                    "Banner Ajakan Keunggulan berhasil disimpan!"
+                  )
+                }
+                className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-extrabold text-xs shadow-sm cursor-pointer self-start sm:self-auto"
+              >
+                {isSavingExtra === "cta" ? "Menyimpan..." : "Simpan Banner Ajakan"}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <input
+                type="text"
+                value={keunggulanCtaTitle}
+                onChange={(e) => setKeunggulanCtaTitle(e.target.value)}
+                placeholder="Judul Ajakan"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+              />
+              <input
+                type="text"
+                value={keunggulanCtaDesc}
+                onChange={(e) => setKeunggulanCtaDesc(e.target.value)}
+                placeholder="Keterangan Singkat"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500"
+              />
+            </div>
           </div>
         </div>
       )}

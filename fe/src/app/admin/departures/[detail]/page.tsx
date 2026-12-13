@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { enqueueOfflineRequest, isNetworkOfflineError } from "@/lib/offline-db";
+import { fileToWatermarkedBase64 } from "@/lib/photo-watermark";
 
 interface DepartureDetail {
   id: string;
@@ -36,11 +37,10 @@ interface DepartureDetail {
 }
 
 const CHECKLIST_ITEMS = [
-  { key: "stnk", label: "STNK & Pajak Kendaraan Asli" },
-  { key: "kunci", label: "Kunci Utama & Cadangan" },
-  { key: "dongkrak", label: "Dongkrak & Kunci Roda" },
-  { key: "ban_serep", label: "Ban Serep / Pompa Darurat" },
-  { key: "perlengkapan", label: "Karpet, P3K & Segitiga Pengaman" },
+  { key: "kunci", label: "Kunci Mobil" },
+  { key: "barcode_bbm", label: "Barcode BBM" },
+  { key: "karpet", label: "Karpet Mobil" },
+  { key: "p3k_segitiga", label: "P3K & Segitiga Pengaman" },
 ];
 
 const STEPS = [
@@ -94,11 +94,10 @@ export default function DepartureProcessPage() {
 
   // Langkah 3: Ceklis Kelengkapan bersama customer
   const [checklist, setChecklist] = useState<Record<string, boolean>>({
-    stnk: false,
     kunci: false,
-    dongkrak: false,
-    ban_serep: false,
-    perlengkapan: false,
+    barcode_bbm: false,
+    karpet: false,
+    p3k_segitiga: false,
   });
 
   // Langkah 4: Foto Serah Terima customer di depan kendaraan
@@ -363,7 +362,7 @@ export default function DepartureProcessPage() {
                     className="hidden"
                     onChange={async (e) => {
                       const f = e.target.files?.[0];
-                      if (f) setFuelPhoto(await fileToBase64(f));
+                      if (f) setFuelPhoto(await fileToWatermarkedBase64(f));
                     }}
                   />
                 </label>
@@ -473,11 +472,10 @@ export default function DepartureProcessPage() {
                   type="button"
                   onClick={() =>
                     setChecklist({
-                      stnk: true,
                       kunci: true,
-                      dongkrak: true,
-                      ban_serep: true,
-                      perlengkapan: true,
+                      barcode_bbm: true,
+                      karpet: true,
+                      p3k_segitiga: true,
                     })
                   }
                   className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer">
@@ -545,7 +543,7 @@ export default function DepartureProcessPage() {
                     className="hidden"
                     onChange={async (e) => {
                       const f = e.target.files?.[0];
-                      if (f) setHandoverPhoto(await fileToBase64(f));
+                      if (f) setHandoverPhoto(await fileToWatermarkedBase64(f));
                     }}
                   />
                 </label>

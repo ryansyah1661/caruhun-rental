@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { enqueueOfflineRequest, isNetworkOfflineError } from "@/lib/offline-db";
+import { fileToWatermarkedBase64 } from "@/lib/photo-watermark";
 
 interface ArrivalDetailResponse {
   id: string;
@@ -38,11 +39,10 @@ interface ArrivalDetailResponse {
 }
 
 const CHECKLIST_ITEMS = [
-  { key: "stnkAda", label: "STNK & Pajak Kendaraan Asli" },
-  { key: "kunciLengkap", label: "Kunci Utama & Cadangan" },
-  { key: "dongkrak", label: "Dongkrak & Kunci Roda" },
-  { key: "banUtuh", label: "Ban Serep & Kondisi Ban Aman" },
-  { key: "interiorBersih", label: "Karpet, P3K & Segitiga Pengaman" },
+  { key: "kunci", label: "Kunci Mobil" },
+  { key: "barcode_bbm", label: "Barcode BBM" },
+  { key: "karpet", label: "Karpet Mobil" },
+  { key: "p3k_segitiga", label: "P3K & Segitiga Pengaman" },
 ];
 
 function formatRupiah(val: number): string {
@@ -85,11 +85,10 @@ export default function ArrivalReturnProcessPage() {
 
   // 3. Ceklis Kelengkapan
   const [checklist, setChecklist] = useState<Record<string, boolean>>({
-    stnkAda: false,
-    kunciLengkap: false,
-    dongkrak: false,
-    banUtuh: false,
-    interiorBersih: false,
+    kunci: false,
+    barcode_bbm: false,
+    karpet: false,
+    p3k_segitiga: false,
   });
 
   // 4. Input KM Akhir
@@ -298,7 +297,7 @@ export default function ArrivalReturnProcessPage() {
                     className="hidden"
                     onChange={async (e) => {
                       const f = e.target.files?.[0];
-                      if (f) setFuelPhotoEnd(await fileToBase64(f));
+                      if (f) setFuelPhotoEnd(await fileToWatermarkedBase64(f));
                     }}
                   />
                 </label>
@@ -384,7 +383,7 @@ export default function ArrivalReturnProcessPage() {
                     className="hidden"
                     onChange={async (e) => {
                       const f = e.target.files?.[0];
-                      if (f) setDamagePhoto(await fileToBase64(f));
+                      if (f) setDamagePhoto(await fileToWatermarkedBase64(f));
                     }}
                   />
                 </label>
@@ -411,11 +410,10 @@ export default function ArrivalReturnProcessPage() {
                 type="button"
                 onClick={() =>
                   setChecklist({
-                    stnkAda: true,
-                    kunciLengkap: true,
-                    dongkrak: true,
-                    banUtuh: true,
-                    interiorBersih: true,
+                    kunci: true,
+                    barcode_bbm: true,
+                    karpet: true,
+                    p3k_segitiga: true,
                   })
                 }
                 className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer">

@@ -152,12 +152,18 @@ export default function KeunggulanPage() {
               {sections?.features?.badge || "NILAI LEBIH KAMI"}
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-              {sections?.features?.title || "6 Alasan Pelanggan Mempercayai Caruhun"}
+              {sections?.daftar_keunggulan?.title || sections?.features?.title || "6 Alasan Pelanggan Mempercayai Caruhun"}
             </h2>
+            {sections?.daftar_keunggulan?.description && (
+              <p className="text-xs sm:text-sm text-slate-500">{sections.daftar_keunggulan.description}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {keunggulanList.map((item: any, index: number) => (
+            {(Array.isArray(sections?.daftar_keunggulan?.extra_items) && sections.daftar_keunggulan.extra_items.length > 0
+              ? sections.daftar_keunggulan.extra_items
+              : keunggulanList
+            ).map((item: any, index: number) => (
               <div
                 key={index}
                 className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between space-y-4">
@@ -225,16 +231,21 @@ export default function KeunggulanPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="max-w-2xl space-y-2">
             <span className="text-xs font-bold text-amber-600 uppercase tracking-wider">PANDUAN PEMESANAN</span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Cara Sewa di Caruhun</h2>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+              {sections?.cara_sewa?.title || "Cara Sewa di Caruhun"}
+            </h2>
             <p className="text-xs sm:text-sm text-slate-600">
-              Ikuti 5 langkah mudah berikut untuk memesan armada sesuai kebutuhan perjalanan Anda.
+              {sections?.cara_sewa?.description || "Ikuti 5 langkah mudah berikut untuk memesan armada sesuai kebutuhan perjalanan Anda."}
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 relative">
-            {HOW_TO_RENT_STEPS.map((item, idx) => (
-              <div key={item.step} className="relative flex flex-col space-y-3">
-                {idx < HOW_TO_RENT_STEPS.length - 1 && (
+            {(Array.isArray(sections?.cara_sewa?.extra_items) && sections.cara_sewa.extra_items.length > 0
+              ? sections.cara_sewa.extra_items
+              : HOW_TO_RENT_STEPS
+            ).map((item: any, idx: number, arr: any[]) => (
+              <div key={item.step || idx} className="relative flex flex-col space-y-3">
+                {idx < arr.length - 1 && (
                   <div className="hidden lg:block absolute top-4 left-9 right-0 h-[2px] bg-slate-300 z-0" />
                 )}
 
@@ -244,7 +255,7 @@ export default function KeunggulanPage() {
 
                 <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex-1 space-y-1.5">
                   <h3 className="font-bold text-sm text-slate-900">{item.title}</h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">{item.desc}</p>
+                  <p className="text-xs text-slate-600 leading-relaxed">{item.description || item.desc}</p>
                 </div>
               </div>
             ))}
@@ -256,10 +267,12 @@ export default function KeunggulanPage() {
       <section className="py-16 bg-white">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="bg-slate-900 rounded-3xl p-8 sm:p-12 text-center text-white space-y-6 shadow-xl">
-            <h2 className="text-2xl sm:text-3xl font-extrabold">Rasakan Pengalaman Sewa Mobil yang Lebih Aman</h2>
+            <h2 className="text-2xl sm:text-3xl font-extrabold">
+              {sections?.cta?.title || "Rasakan Pengalaman Sewa Mobil yang Lebih Aman"}
+            </h2>
             <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto leading-relaxed">
-              Pilih unit favorit Anda sekarang atau konsultasikan kebutuhan perjalanan dinas dan keluarga langsung
-              dengan tim admin kami.
+              {sections?.cta?.description ||
+                "Pilih unit favorit Anda sekarang atau konsultasikan kebutuhan perjalanan dinas dan keluarga langsung dengan tim admin kami."}
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
               <Link

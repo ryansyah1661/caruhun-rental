@@ -16,11 +16,23 @@ export default function KatalogPage() {
   const [selectedVehicleModal, setSelectedVehicleModal] = useState<CatalogVehicle | null>(null);
 
   const filteredVehicles = useMemo(() => {
-    return vehicles.filter((item) => {
+    const matched = vehicles.filter((item) => {
       const matchesCat = selectedCategory === "semua" || item.category === selectedCategory;
       const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
       return matchesCat && matchesSearch;
     });
+
+    const grouped = new Map<string, (typeof matched)[number] & { unitCount: number }>();
+    for (const item of matched) {
+      const key = item.name.trim().toLowerCase();
+      const existing = grouped.get(key);
+      if (!existing) {
+        grouped.set(key, { ...item, unitCount: 1 });
+      } else {
+        existing.unitCount += 1;
+      }
+    }
+    return Array.from(grouped.values());
   }, [vehicles, selectedCategory, searchQuery]);
 
   const handleContactWhatsApp = (vehicleName?: string) => {
@@ -167,7 +179,14 @@ export default function KatalogPage() {
 
                 <div className="p-5 space-y-4 flex-1 flex flex-col justify-between">
                   <div>
-                    <h3 className="font-bold text-lg text-slate-900">{vehicle.name}</h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-bold text-lg text-slate-900">{vehicle.name}</h3>
+                      {vehicle.unitCount > 1 && (
+                        <span className="shrink-0 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
+                          {vehicle.unitCount} Unit
+                        </span>
+                      )}
+                    </div>
                     <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-100 text-xs text-slate-600">
                       <div className="flex items-center gap-1.5">
                         <span className="material-symbols-outlined text-[16px] text-slate-400">tune</span>

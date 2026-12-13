@@ -59,14 +59,14 @@ export default function DeparturePage() {
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Keberangkatan Unit Hari Ini
+              Keberangkatan Unit
             </h1>
             <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
-              Filter Otomatis: Hari Ini
+              Filter Otomatis: Hari Ini & Besok
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Menampilkan khusus daftar unit yang dijadwalkan berangkat hari ini agar petugas lapangan langsung memproses SOP serah terima.
+            Menampilkan jadwal keberangkatan hari ini dan besok agar unit yang diambil malam sebelumnya dapat langsung diproses.
           </p>
         </div>
 

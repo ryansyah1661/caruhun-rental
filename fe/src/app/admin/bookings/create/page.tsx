@@ -31,6 +31,15 @@ function formatRupiah(val: number): string {
   return "Rp " + Number(val || 0).toLocaleString("id-ID");
 }
 
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = (err) => reject(err);
+  });
+}
+
 function normalizeWaPhone(phone: string): string {
   const digits = (phone || "").replace(/\D/g, "");
   if (digits.startsWith("0")) return "62" + digits.slice(1);
@@ -53,10 +62,14 @@ export default function CreateBookingPage() {
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
-  const [customerIdNumber, setCustomerIdNumber] = useState(""); // KTP
-  const [customerLicenseNumber, setCustomerLicenseNumber] = useState(""); // SIM
-  const [customerKkNumber, setCustomerKkNumber] = useState(""); // KK
-  const [customerAddress, setCustomerAddress] = useState("");
+  // Foto Dokumen Survei (Wajib & Opsional untuk Karhun Lepas Kunci Pelanggan Baru)
+  const [ktpPhoto, setKtpPhoto] = useState<string | null>(null);
+  const [kkPhoto, setKkPhoto] = useState<string | null>(null);
+  const [simPhoto, setSimPhoto] = useState<string | null>(null);
+  const [housePhoto, setHousePhoto] = useState<string | null>(null);
+  const [employeeIdPhoto, setEmployeeIdPhoto] = useState<string | null>(null);
+  const [utilityBillPhoto, setUtilityBillPhoto] = useState<string | null>(null);
+  const [houseOwnershipPhoto, setHouseOwnershipPhoto] = useState<string | null>(null);
 
   // 3. Unit, Paket Tarif, & Jadwal
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>("");
@@ -164,9 +177,7 @@ export default function CreateBookingPage() {
     customerMode === "existing" ||
     (customerName.trim() !== "" &&
       customerPhone.trim() !== "" &&
-      customerIdNumber.trim() !== "" &&
-      customerLicenseNumber.trim() !== "" &&
-      customerKkNumber.trim() !== "");
+      (customerCategory !== "CTN" || Boolean(ktpPhoto && kkPhoto && simPhoto && housePhoto)));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,7 +194,9 @@ export default function CreateBookingPage() {
     }
 
     if (!isLkNewCustomerValid) {
-      setErrorMsg("Untuk layanan Lepas Kunci dengan Pelanggan Baru, wajib melengkapi KTP, SIM, dan KK.");
+      setErrorMsg(
+        "Untuk Karhun Lepas Kunci (Pelanggan Baru), wajib mengunggah Foto KTP, Foto KK, Foto SIM A, dan Foto Rumah."
+      );
       return;
     }
 
@@ -204,10 +217,13 @@ export default function CreateBookingPage() {
         : {
             customer_name: customerName,
             customer_phone: customerPhone,
-            customer_id_number: customerIdNumber,
-            customer_license_number: customerLicenseNumber,
-            customer_kk_number: customerKkNumber,
-            customer_address: customerAddress,
+            customer_ktp_photo: ktpPhoto,
+            customer_kk_photo: kkPhoto,
+            customer_sim_photo: simPhoto,
+            customer_house_photo: housePhoto,
+            customer_employee_id_photo: employeeIdPhoto,
+            customer_utility_bill_photo: utilityBillPhoto,
+            customer_house_ownership_photo: houseOwnershipPhoto,
           }),
     };
 
@@ -486,51 +502,80 @@ export default function CreateBookingPage() {
                   </div>
 
                   {serviceType === "LK" && (
-                    <>
+                    <div className="sm:col-span-2 space-y-4 pt-2 border-t border-slate-100">
                       <div>
-                        <label className="block font-bold text-slate-700 mb-1">Nomor KTP (NIK) *</label>
-                        <input
-                          type="text"
-                          required
-                          value={customerIdNumber}
-                          onChange={(e) => setCustomerIdNumber(e.target.value)}
-                          placeholder="16 digit NIK KTP"
-                          className="w-full h-10 px-3 rounded-xl bg-amber-50/50 border border-amber-200 font-mono font-semibold"
-                        />
+                        <p className="font-extrabold text-slate-800 mb-2">
+                          Dokumen Survei Wajib (Foto Langsung) {customerCategory === "CTN" ? "*" : "(Opsional untuk RTR)"}
+                        </p>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                          {[
+                            { label: "Foto KTP *", val: ktpPhoto, set: setKtpPhoto },
+                            { label: "Foto KK *", val: kkPhoto, set: setKkPhoto },
+                            { label: "Foto SIM A *", val: simPhoto, set: setSimPhoto },
+                            { label: "Foto Rumah *", val: housePhoto, set: setHousePhoto },
+                          ].map((doc) => (
+                            <label
+                              key={doc.label}
+                              className={`p-3 rounded-xl border-2 border-dashed cursor-pointer flex flex-col items-center justify-center text-center gap-1.5 min-h-[104px] transition-colors ${
+                                doc.val
+                                  ? "border-emerald-400 bg-emerald-50/40"
+                                  : "border-amber-300 bg-amber-50/40 hover:bg-amber-50"
+                              }`}>
+                              {doc.val ? (
+                                <img src={doc.val} alt={doc.label} className="w-full h-16 object-cover rounded-lg" />
+                              ) : (
+                                <span className="material-symbols-outlined text-2xl text-amber-600">add_a_photo</span>
+                              )}
+                              <span className="text-[11px] font-bold text-slate-800">{doc.label}</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={async (e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) doc.set(await fileToBase64(f));
+                                }}
+                              />
+                            </label>
+                          ))}
+                        </div>
                       </div>
+
                       <div>
-                        <label className="block font-bold text-slate-700 mb-1">Nomor SIM A *</label>
-                        <input
-                          type="text"
-                          required
-                          value={customerLicenseNumber}
-                          onChange={(e) => setCustomerLicenseNumber(e.target.value)}
-                          placeholder="Nomor SIM A aktif"
-                          className="w-full h-10 px-3 rounded-xl bg-amber-50/50 border border-amber-200 font-mono font-semibold"
-                        />
+                        <p className="font-bold text-slate-600 mb-2">Dokumen Pendukung (Jika Ada / Opsional)</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          {[
+                            { label: "Kartu ID Pegawai", val: employeeIdPhoto, set: setEmployeeIdPhoto },
+                            { label: "Bukti Listrik / PDAM Terakhir", val: utilityBillPhoto, set: setUtilityBillPhoto },
+                            { label: "Surat Kepemilikan Rumah", val: houseOwnershipPhoto, set: setHouseOwnershipPhoto },
+                          ].map((doc) => (
+                            <label
+                              key={doc.label}
+                              className={`p-3 rounded-xl border border-dashed cursor-pointer flex flex-col items-center justify-center text-center gap-1.5 min-h-[92px] transition-colors ${
+                                doc.val
+                                  ? "border-emerald-400 bg-emerald-50/40"
+                                  : "border-slate-300 bg-slate-50 hover:bg-slate-100"
+                              }`}>
+                              {doc.val ? (
+                                <img src={doc.val} alt={doc.label} className="w-full h-14 object-cover rounded-lg" />
+                              ) : (
+                                <span className="material-symbols-outlined text-xl text-slate-500">upload_file</span>
+                              )}
+                              <span className="text-[11px] font-semibold text-slate-700">{doc.label}</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={async (e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) doc.set(await fileToBase64(f));
+                                }}
+                              />
+                            </label>
+                          ))}
+                        </div>
                       </div>
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1">Nomor Kartu Keluarga (KK) *</label>
-                        <input
-                          type="text"
-                          required
-                          value={customerKkNumber}
-                          onChange={(e) => setCustomerKkNumber(e.target.value)}
-                          placeholder="16 digit Nomor KK"
-                          className="w-full h-10 px-3 rounded-xl bg-amber-50/50 border border-amber-200 font-mono font-semibold"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1">Alamat Domisili</label>
-                        <input
-                          type="text"
-                          value={customerAddress}
-                          onChange={(e) => setCustomerAddress(e.target.value)}
-                          placeholder="Alamat sesuai KTP / domisili"
-                          className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
-                        />
-                      </div>
-                    </>
+                    </div>
                   )}
                 </div>
               )}

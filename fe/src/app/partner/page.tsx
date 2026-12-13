@@ -231,30 +231,71 @@ Mohon informasi jadwal diskusi lebih lanjut. Terima kasih.`;
           </div>
         </div>
 
-        {/* Marquee Ticker Container dengan Efek Fade / Blur di Ujung Kiri & Kanan */}
-        <div className="relative w-full overflow-hidden mt-8 py-4">
-          {/* Efek Blur Fade Kiri */}
-          <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-24 sm:w-48 bg-gradient-to-r from-white via-white/80 to-transparent z-10" />
-
-          {/* Efek Blur Fade Kanan */}
-          <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-24 sm:w-48 bg-gradient-to-l from-white via-white/80 to-transparent z-10" />
-
-          {/* Marquee Track Berjalan Tanpa Card (Logo + Nama Bersih) */}
-          <div className="flex w-max animate-marquee gap-10 sm:gap-14 items-center hover:[animation-play-state:paused]">
-            {[...corporatePartners, ...corporatePartners, ...corporatePartners].map((partner: any, idx: number) => (
+        {/* Jika mitra masih sedikit (<= 4), tampilkan rapi di tengah; jika sudah banyak (> 4), jalankan marquee ticker */}
+        {corporatePartners.length <= 4 ? (
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 py-4 flex flex-wrap items-center justify-center gap-8 sm:gap-12">
+            {corporatePartners.map((partner: any, idx: number) => (
               <div
                 key={idx}
-                className="flex items-center gap-3 shrink-0 opacity-60 hover:opacity-100 transition-all duration-300 cursor-pointer group">
-                <div className="w-10 h-10 rounded-xl bg-slate-100 group-hover:bg-amber-50 border border-slate-200/80 group-hover:border-amber-300 flex items-center justify-center text-slate-600 group-hover:text-amber-600 transition-colors shadow-2xs">
-                  <span className="material-symbols-outlined text-[22px]">{partner.icon || "business"}</span>
-                </div>
-                <span className="font-extrabold text-sm sm:text-base text-slate-800 group-hover:text-slate-900 tracking-tight whitespace-nowrap">
-                  {partner.name}
-                </span>
+                className="flex items-center gap-3 shrink-0 opacity-85 hover:opacity-100 transition-all duration-300 cursor-pointer group">
+                {partner.logo ? (
+                  <div className="w-28 sm:w-32 h-12 sm:h-14 flex items-center justify-center shrink-0">
+                    <img
+                      src={partner.logo}
+                      alt={partner.name || "Partner Caruhun Trans"}
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-10 h-10 rounded-xl bg-slate-100 group-hover:bg-amber-50 border border-slate-200/80 group-hover:border-amber-300 flex items-center justify-center text-slate-700 group-hover:text-amber-700 font-extrabold text-xs transition-colors shadow-2xs shrink-0">
+                    {String(partner.name || "PT").substring(0, 2).toUpperCase()}
+                  </div>
+                )}
+                {partner.name && (
+                  <span className="font-extrabold text-sm sm:text-base text-slate-800 group-hover:text-slate-900 tracking-tight whitespace-nowrap">
+                    {partner.name}
+                  </span>
+                )}
               </div>
             ))}
           </div>
-        </div>
+        ) : (
+          <div className="relative w-full overflow-hidden mt-8 py-4">
+            {/* Efek Blur Fade Kiri */}
+            <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-24 sm:w-48 bg-gradient-to-r from-white via-white/80 to-transparent z-10" />
+
+            {/* Efek Blur Fade Kanan */}
+            <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-24 sm:w-48 bg-gradient-to-l from-white via-white/80 to-transparent z-10" />
+
+            {/* Marquee Track Berjalan Tanpa Card (Logo + Nama Bersih) */}
+            <div className="flex w-max animate-marquee gap-10 sm:gap-14 items-center hover:[animation-play-state:paused]">
+              {[...corporatePartners, ...corporatePartners, ...corporatePartners].map((partner: any, idx: number) => (
+                <div
+                  key={idx}
+                  className="flex items-center gap-3 shrink-0 opacity-75 hover:opacity-100 transition-all duration-300 cursor-pointer group">
+                  {partner.logo ? (
+                    <div className="w-28 sm:w-32 h-12 sm:h-14 flex items-center justify-center shrink-0">
+                      <img
+                        src={partner.logo}
+                        alt={partner.name || "Partner Caruhun Trans"}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 group-hover:bg-amber-50 border border-slate-200/80 group-hover:border-amber-300 flex items-center justify-center text-slate-700 group-hover:text-amber-700 font-extrabold text-xs transition-colors shadow-2xs shrink-0">
+                      {String(partner.name || "PT").substring(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  {partner.name && (
+                    <span className="font-extrabold text-sm sm:text-base text-slate-800 group-hover:text-slate-900 tracking-tight whitespace-nowrap">
+                      {partner.name}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* ================= ALUR PENGAJUAN KEMITRAAN ================= */}
