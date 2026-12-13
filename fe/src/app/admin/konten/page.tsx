@@ -242,9 +242,9 @@ export default function AdminKontenWebsitePage() {
   ]);
 
   // Khusus Tab Tentang Kami (tentang)
-  const [tentangProfilBadge, setTentangProfilBadge] = useState("PROFIL PERUSAHAAN");
-  const [tentangProfilTitle, setTentangProfilTitle] = useState("Mengutamakan Keamanan, Kenyamanan, dan Ketepatan Waktu");
-  const [tentangProfilDesc, setTentangProfilDesc] = useState("Berawal dari komitmen menyediakan transportasi yang layak dan terpercaya, Caruhun Trans terus berkembang melayani pelanggan perorangan, keluarga, hingga korporasi di wilayah Jabodetabek dan sekitarnya.");
+  const [tentangProfilBadge, setTentangProfilBadge] = useState("SIAPA KAMI");
+  const [tentangProfilTitle, setTentangProfilTitle] = useState("Mengutamakan Kualitas Armada & Ketepatan Layanan");
+  const [tentangProfilDesc, setTentangProfilDesc] = useState("Caruhun Rental Armada didirikan dengan komitmen menjawab kebutuhan transportasi yang transparan, mudah diakses, dan dapat diandalkan. Kami memahami bahwa keamanan di jalan dimulai dari kondisi kendaraan yang prima.");
   const [tentangProfilImageFile, setTentangProfilImageFile] = useState<File | null>(null);
   const [tentangProfilImageUrl, setTentangProfilImageUrl] = useState<string | null>(null);
   const [tentangVisi, setTentangVisi] = useState("Menjadi penyedia jasa sewa mobil terdepan yang dikenal karena keandalan unit, transparansi harga, dan pelayanan pelanggan yang unggul.");
