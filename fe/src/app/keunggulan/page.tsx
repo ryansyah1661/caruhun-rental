@@ -115,7 +115,7 @@ export default function KeunggulanPage() {
   const perbandinganList = sections?.comparison?.extra_items || DEFAULT_PERBANDINGAN_LAYANAN;
 
   const handleContactWhatsApp = () => {
-    const adminPhoneNumber = "6281234567890";
+    const adminPhoneNumber = "6285188518018";
     const msg =
       "Halo Admin Caruhun Rental, saya tertarik dengan layanan sewa armada Caruhun. Mohon informasi ketersediaan unit.";
     window.open(`https://wa.me/${adminPhoneNumber}?text=${encodeURIComponent(msg)}`, "_blank");

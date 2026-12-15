@@ -203,7 +203,7 @@ export default function TarifDanOngkirPage() {
   );
 
   const handleOrderOngkirWA = () => {
-    const adminPhone = "6281234567890";
+    const adminPhone = "6285188518018";
     const slotLabel = TIME_SLOT_OPTIONS.find((t) => t.value === selectedTimeSlot)?.label || "Jam Normal";
 
     const msg = `Halo Admin Caruhun Rental, saya ingin konfirmasi layanan antar/jemput unit:

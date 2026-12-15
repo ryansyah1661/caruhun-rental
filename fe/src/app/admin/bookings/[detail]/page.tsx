@@ -183,7 +183,7 @@ export default function BookingDetailPage() {
             </button>
 
             <a
-              href="https://wa.me/6281234567890"
+              href="https://wa.me/6285188518018"
               target="_blank"
               rel="noopener noreferrer"
               className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors">

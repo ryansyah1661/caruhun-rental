@@ -165,7 +165,7 @@ function SearchResultsContent() {
 
   const handleCheckoutWhatsApp = () => {
     if (selectedVehicles.length === 0) return;
-    const adminPhone = "6281234567890";
+    const adminPhone = "6285188518018";
     const pkgLabel =
       servicePackage === "lepas-kunci"
         ? "Lepas Kunci"

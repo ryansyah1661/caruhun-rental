@@ -132,7 +132,7 @@ export default function Home() {
   };
 
   const handleContactWhatsApp = (vehicle?: CatalogVehicle) => {
-    const adminPhoneNumber = "6281234567890";
+    const adminPhoneNumber = "6285188518018";
     const packageLabel =
       servicePackage === "lepas-kunci"
         ? "Lepas Kunci"

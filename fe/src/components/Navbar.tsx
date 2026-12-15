@@ -85,7 +85,7 @@ export default function Navbar() {
   };
 
   const handleContactWhatsApp = () => {
-    const adminPhoneNumber = "6282112102262";
+    const adminPhoneNumber = "6285188518018";
     const msg = "Halo Admin Caruhun Rental, saya ingin bertanya mengenai sewa armada kendaraan.";
     window.open(`https://wa.me/${adminPhoneNumber}?text=${encodeURIComponent(msg)}`, "_blank");
   };

@@ -131,7 +131,7 @@ export default function PartnerPage() {
 
   const handleSubmitPartnership = (e: React.FormEvent) => {
     e.preventDefault();
-    const adminPhoneNumber = "6281234567890";
+    const adminPhoneNumber = "6285188518018";
     const msg = `Halo Tim Kemitraan Caruhun Rental, saya ingin mengajukan kerja sama:
 
 - *Nama Instansi / Pemilik:* ${companyName || "-"}

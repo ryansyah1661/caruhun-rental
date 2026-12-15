@@ -12,7 +12,7 @@ export default function TentangPage() {
   const stats = data?.stats;
 
   const handleContactWhatsApp = () => {
-    const adminPhoneNumber = "6281234567890";
+    const adminPhoneNumber = "6285188518018";
     const msg = "Halo Admin Caruhun Rental, saya ingin mengetahui informasi lebih lanjut mengenai layanan sewa armada.";
     window.open(`https://wa.me/${adminPhoneNumber}?text=${encodeURIComponent(msg)}`, "_blank");
   };

@@ -36,7 +36,7 @@ export default function KatalogPage() {
   }, [vehicles, selectedCategory, searchQuery]);
 
   const handleContactWhatsApp = (vehicleName?: string) => {
-    const adminPhoneNumber = "6281234567890";
+    const adminPhoneNumber = "6285188518018";
     const msg = vehicleName
       ? `Halo Admin Caruhun Rental, saya berminat sewa unit *${vehicleName}*. Mohon info ketersediaan & prosedurnya.`
       : `Halo Admin Caruhun Rental, saya ingin berkonsultasi mengenai sewa armada kendaraan.`;
